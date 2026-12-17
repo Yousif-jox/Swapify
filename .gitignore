@@ -1,0 +1,23 @@
+# database (rebuild with: python3 backend/seed.py --reset)
+backend/*.db
+backend/*.db-journal
+backend/*.db-wal
+backend/*.db-shm
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# local logs and scratch
+*.log
+tmp/
