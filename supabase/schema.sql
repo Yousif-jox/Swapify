@@ -266,5 +266,9 @@ alter table public.blocks enable row level security;
 alter table public.exports enable row level security;
 alter table public.reminders enable row level security;
 
+-- The server key (service_role) reads and writes these tables through the REST API.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+
 -- Let the REST API see the new tables right away.
 notify pgrst, 'reload schema';
