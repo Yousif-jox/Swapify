@@ -1,20 +1,6 @@
 'use strict';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Omar Hassan', note: 'Student · 2 requests to answer', email: 'omar@aiu.edu.eg', pw: 'Student@123', color: '#6366f1' },
-  { label: 'Hana Mostafa', note: 'Student · upcoming session in 1 day', email: 'hana@aiu.edu.eg', pw: 'Student@123', color: '#8b5cf6' },
-  { label: 'Salma Younis', note: 'Student · has a pending request', email: 'salma@aiu.edu.eg', pw: 'Student@123', color: '#ef4444' },
-  { label: 'Karim Sami', note: 'Student · requested a session', email: 'karim@aiu.edu.eg', pw: 'Student@123', color: '#10b981' },
-  { label: 'Mariam Fouad', note: 'Waiting for admin approval', email: 'mariam@aiu.edu.eg', pw: 'Student@123', color: '#d946ef' },
-  { label: 'Sara Adel', note: 'Rejected · appeal demo', email: 'sara@aiu.edu.eg', pw: 'Student@123', color: '#64748b' },
-  { label: 'Tarek Adel', note: 'Student · teaches Java and SQL', email: 'tarek@aiu.edu.eg', pw: 'Student@123', color: '#14b8a6' },
-  { label: 'Mona Khalil', note: 'Admin · management panel', email: 'admin@aiu.edu.eg', pw: 'Admin@1234', color: '#0f172a' }
-];
-
 function authLayout(mainHtml, wide) {
-  const demos = DEMO_ACCOUNTS.map((d, i) =>
-    '<button type="button" class="demo-btn" data-demo="' + i + '"><span class="demo-dot" style="background:' + d.color + '">' + esc(initials(d.label)) + '</span><span><b>' + esc(d.label) + '</b><small>' + esc(d.note) + '</small></span></button>'
-  ).join('');
   return '<div class="auth">' +
     '<div class="auth-side">' +
       '<a class="auth-logo" href="/">' + logoMark(34) + 'Swapify</a>' +
@@ -25,28 +11,11 @@ function authLayout(mainHtml, wide) {
         '<div>' + icon('check', 18) + '<span>Teachers answer requests within 24 hours</span></div>' +
         '<div>' + icon('check', 18) + '<span>Cancel at least 12 hours before and get your credits back</span></div>' +
       '</div>' +
-      '<div class="auth-demo"><h4>Demo accounts · click to log in</h4><div class="demo-grid">' + demos + '</div></div>' +
     '</div>' +
     '<div class="auth-main"><div class="auth-card' + (wide ? ' wide' : '') + '">' + mainHtml + '</div></div>' +
   '</div>';
 }
 
-function wireDemoButtons(root, onPick) {
-  qsa('[data-demo]', root).forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const d = DEMO_ACCOUNTS[Number(btn.dataset.demo)];
-      btn.disabled = true;
-      try {
-        const r = await api('POST', '/api/auth/login', { email: d.email, password: d.pw });
-        setSession(r.token, r.user);
-        toast('Logged in as ' + r.user.name, 'ok');
-        if (onPick) onPick(r.user); else enterApp(r.user);
-      } catch (e) {
-        toast(e.message, 'err');
-      } finally { btn.disabled = false; }
-    });
-  });
-}
 function enterApp(user) {
   if (user.role === 'admin') location.hash = '#/app/admin';
   else if (user.status === 'pending') location.hash = '#/pending';
@@ -66,7 +35,6 @@ function LoginView({ root, query }) {
     '</form>' +
     '<div class="auth-foot">New to Swapify? <a href="#/register">Create an account</a></div>'
   );
-  wireDemoButtons(root);
   const form = qs('#loginForm', root);
   const errBox = qs('#loginErr', root);
   form.addEventListener('submit', async (e) => {
@@ -126,7 +94,6 @@ function RegisterView({ root }) {
     '</form>' +
     '<div class="auth-foot">Already have an account? <a href="#/login">Log in</a></div>', true
   );
-  wireDemoButtons(root);
   const form = qs('#regForm', root);
   const errBox = qs('#regErr', root);
   form.addEventListener('submit', async (e) => {
@@ -167,7 +134,6 @@ function VerifyView({ root, query }) {
     '</form>' +
     '<div class="auth-foot">Didn\'t get it? <button class="btn-link" id="resendBtn" type="button">Send a new code</button></div>', true
   );
-  wireDemoButtons(root);
   const form = qs('#verifyForm', root);
   const errBox = qs('#verErr', root);
   const codeInput = qs('input[name=code]', form);
@@ -225,7 +191,6 @@ function PendingView({ root }) {
       '<div class="tl-item"><div class="tl-ico now">' + icon('clock', 14) + '</div><div class="tl-body"><b>Admin review</b><span>Usually quick during working hours. You will get a notification.</span></div></div>' +
       '<div class="tl-item"><div class="tl-ico">' + icon('sparkles', 14) + '</div><div class="tl-body"><b>Start swapping</b><span>Search skills, book sessions and offer your own</span></div></div>' +
     '</div>' +
-    '<div class="alert alert-info mb-16">' + icon('info', 17) + '<div><b>Demo tip:</b> log out and use the <b>Mona Khalil (Admin)</b> demo button on the login page, then open <i>Verification</i> to approve this account. This page checks again automatically.</div></div>' +
     '<div class="row"><button class="btn btn-primary" id="checkAgain" type="button">' + icon('refresh', 16) + 'Check again</button><button class="btn btn-ghost" id="switchAcc" type="button">Log out</button></div>' +
   '</div></div>';
   const check = guard(async () => {

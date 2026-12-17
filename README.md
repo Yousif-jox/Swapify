@@ -32,15 +32,16 @@ This repository contains the full working web app: a landing page, the student p
 
 - Site: <https://swapify-puce.vercel.app>
 - Student portal: <https://swapify-puce.vercel.app/app>
-- Admin panel: <https://swapify-puce.vercel.app/app#/admin> (sign in with `admin@aiu.edu.eg` / `Admin@1234`)
+- Admin panel: <https://swapify-puce.vercel.app/app#/app/admin> (sign in with `admin@aiu.edu.eg` / `Admin@1234`)
 
 Hosted on Vercel. `public/` is served from the CDN and every `/api/*` request goes to the
 single Node function in `api/index.js`. Vercel has no writable disk apart from `/tmp`, so the
-SQLite file lives there and is re-seeded on a cold start — data you create survives while the
-function instance stays warm, then resets. To keep the data between restarts, connect a Supabase
-project (see "Supabase" below). Run locally for a persistent database.
+SQLite file lives there and is restored from Supabase on a cold start, then saved back to
+Supabase after every change (see "Supabase" below). Run locally for a persistent database.
 
-Demo logins: any seeded student such as `omar@aiu.edu.eg` / `Student@123`, or the admin above.
+The live database starts empty: only the admin account `admin@aiu.edu.eg` / `Admin@1234`,
+the 8 skill categories and the default credit policy are there. New students register with
+their `@aiu.edu.eg` e-mail and the admin approves them from the Verification queue.
 
 ## How to run
 
@@ -61,7 +62,7 @@ To use another port: `PORT=4000 npm start` (on Windows PowerShell: `$env:PORT=40
 
 ## Demo accounts
 
-The login page also has one-click buttons for these accounts.
+These accounts come from the seed script (`src/seed.js`). They are created on a fresh local database and again after `npm run reset`, for testing on your machine; the live site has none of them (see "Live deployment"). Log in with the e-mail and password in the table.
 
 | Name | Role | E-mail | Password | What you can try |
 |---|---|---|---|---|
