@@ -1,6 +1,6 @@
 'use strict';
 const { getDb } = require('./db');
-const { ApiError, parseToken, checkTokenSig, isTokenRevoked } = require('./util');
+const { ApiError, parseToken, isTokenRevoked } = require('./util');
 
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
@@ -73,7 +73,7 @@ function createRouter() {
       const tk = token ? parseToken(token) : null;
       if (tk && !isTokenRevoked(token)) {
         const row = getDb().prepare('SELECT * FROM users WHERE id=?').get(tk.uid) || null;
-        if (row && row.status !== 'unverified' && row.status !== 'suspended' && row.status !== 'rejected' && checkTokenSig(token, row)) user = row;
+        if (row && row.status !== 'unverified' && row.status !== 'suspended' && row.status !== 'rejected') user = row;
       }
 
       if (matched.auth) {

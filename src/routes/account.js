@@ -49,7 +49,19 @@ function meShape(user) {
 }
 
 function issueToken(user) {
-  return U.signToken(user);
+  const token = U.signToken(user);
+  getDb().prepare('INSERT OR IGNORE INTO auth_tokens(token, user_id, created_at) VALUES (?,?,?)').run(token, user.id, U.nowIso());
+  return token;
+}
+
+function revokeAllTokens(userId) {
+  const db = getDb();
+  for (const row of db.prepare('SELECT token FROM auth_tokens WHERE user_id=?').all(userId)) {
+    const tk = U.parseToken(row.token);
+    db.prepare('INSERT OR REPLACE INTO revoked_tokens(token, expires_at, created_at) VALUES (?,?,?)')
+      .run(row.token, tk ? new Date(tk.exp).toISOString() : U.nowIso(), U.nowIso());
+  }
+  db.prepare('DELETE FROM auth_tokens WHERE user_id=?').run(userId);
 }
 
 function checkPasswordStrength(pw) {
@@ -164,7 +176,7 @@ module.exports = function register(r) {
     if (!user) throw new ApiError(404, 'No account uses this e-mail');
     checkCode(user.id, 'reset', code);
     db.prepare('UPDATE users SET pass_hash=? WHERE id=?').run(U.hashPassword(password), user.id);
-    db.prepare('DELETE FROM auth_tokens WHERE user_id=?').run(user.id);
+    revokeAllTokens(user.id);
     U.notify(user.id, 'account', 'Password changed', 'Your password was reset from the "Forgot password" page.', '#/app/settings');
     return { ok: true };
   });
