@@ -175,6 +175,19 @@ Manual setup without the Blueprint: **New → Web Service** → pick the repo �
 
 Without the variable and the volume, the database is created inside the ephemeral container filesystem and is lost on every redeploy.
 
+### Vercel
+
+The repo contains `vercel.json` and `api/index.js`, so Vercel can deploy it directly:
+
+1. On <https://vercel.com/new> import the GitHub repo.
+2. Keep the default settings and click **Deploy**. There is no build step and no environment variable to add.
+
+What happens on Vercel:
+
+- `public/` is served as static files, `/app` is rewritten to `app.html`, and every `/api/*` request runs `api/index.js` as a serverless function.
+- Vercel has no persistent disk. Functions can only write inside `/tmp`, so when the `VERCEL` variable is set the app puts the database at `/tmp/swapify.db` instead of `data/`. The database starts again from the seed data on every cold start or new instance, so changes (new accounts, bookings) do not survive there.
+- If the data must stay between restarts, use Render with a disk or Railway with a volume. Vercel is only good for a quick demo link.
+
 ## Demo video checklist
 
 1. Landing page, then register a new account → verify with the code → waiting page → approve it as admin → log in.

@@ -1,9 +1,11 @@
 'use strict';
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const { DatabaseSync } = require('node:sqlite');
 
-const DB_PATH = process.env.SWAPIFY_DB || path.join(__dirname, '..', 'data', 'swapify.db');
+// On Vercel only /tmp is writable, so the database lives there (it is re-seeded on a cold start).
+const DB_PATH = process.env.SWAPIFY_DB || (process.env.VERCEL ? path.join(os.tmpdir(), 'swapify.db') : path.join(__dirname, '..', 'data', 'swapify.db'));
 let _db = null;
 
 const SCHEMA = `
