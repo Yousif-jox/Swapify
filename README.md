@@ -37,7 +37,8 @@ This repository contains the full working web app: a landing page, the student p
 Hosted on Vercel. `public/` is served from the CDN and every `/api/*` request goes to the
 single Node function in `api/index.js`. Vercel has no writable disk apart from `/tmp`, so the
 SQLite file lives there and is re-seeded on a cold start — data you create survives while the
-function instance stays warm, then resets. Run locally for a persistent database.
+function instance stays warm, then resets. To keep the data between restarts, connect a Supabase
+project (see "Supabase" below). Run locally for a persistent database.
 
 Demo logins: any seeded student such as `omar@aiu.edu.eg` / `Student@123`, or the admin above.
 
@@ -85,6 +86,8 @@ There is also a second pending account, Ali Tawfik (`ali@aiu.edu.eg` / `Student@
 
 **Admin panel (`/app/admin`)** — Overview, Verification queue (approve / reject with reason), Users (search, adjust credits, suspend, reactivate), Reports (resolve and optionally suspend), Appeals (accept / reject with note), Categories (add, rename, activate, deactivate), Credit policy (publish new version, history), Analytics & export (CSV link valid 15 minutes), Audit log.
 
+**Font, theme and language** — the whole app and the landing page use the Cairo font. The small dock in the bottom corner has two buttons: the sun/moon button switches between light and dark mode, and the `EN` / `ع` button switches the language between English and Arabic (right-to-left layout). Both choices are saved in the browser and apply to the landing page and the app.
+
 ## Services from the project design
 
 | Service | What it does in the app | Main files |
@@ -128,9 +131,11 @@ Swapify-App/
 │       ├── auth.js         login, register, verify, pending, appeal, forgot password
 │       ├── student.js      all student pages
 │       ├── admin.js        all admin pages
+│       ├── i18n.js         Arabic / English translation, right-to-left layout, light / dark theme
 │       └── boot.js         app start (hash routing)
 ├── src/
-│   ├── db.js               schema + connection (node:sqlite)
+│   ├── db.js               schema + connection (node:sqlite), restores the Supabase snapshot on start
+│   ├── supabase.js         keeps a copy of the SQLite file in Supabase Storage (optional)
 │   ├── seed.js             demo data
 │   ├── reset.js            deletes and re-creates the database
 │   ├── router.js           tiny JSON router with auth checks
@@ -193,14 +198,42 @@ Without the variable and the volume, the database is created inside the ephemera
 The repo contains `vercel.json` and `api/index.js`, so Vercel can deploy it directly:
 
 1. On <https://vercel.com/new> import the GitHub repo.
-2. Keep the default settings and click **Deploy**. There is no build step and no environment variable to add.
+2. Keep the default settings and click **Deploy**. There is no build step. Environment variables are optional (only for the Supabase connection below).
 
 What happens on Vercel:
 
 - `public/` is served as static files, `/app` is rewritten to `app.html`, and every `/api/*` request runs `api/index.js` as a serverless function.
 - Vercel has no persistent disk. Functions can only write inside `/tmp`, so when the `VERCEL` variable is set the app puts the database at `/tmp/swapify.db` instead of `data/`. The database starts again from the seed data on every cold start or new instance, so changes (new accounts, bookings) do not survive there.
 - Login tokens are signed (HMAC-SHA256) instead of looked up in the database, so a login works on every instance. Every change to data (a new account, a booking, an admin action) still lives on one instance only, so on Vercel it can be missing on the next request. Logging out revokes the token on the instance that handled the request.
-- If the data must stay between restarts, use Render with a disk or Railway with a volume. Vercel is only good for a quick demo link.
+- If the data must stay between restarts, use Render with a disk or Railway with a volume, or connect Supabase (next section).
+
+### Supabase
+
+The app keeps its data in a SQLite file, so the Supabase connection saves a complete copy of that
+file in a private Supabase Storage bucket and loads it again on start. It is off until the two
+environment variables are set, so local runs work exactly the same without them.
+
+1. Create a project on <https://supabase.com> (the free plan is enough).
+2. In the dashboard open **Project Settings → API keys** and copy the **service_role** key (not the anon key).
+3. Add these environment variables on the host (on Vercel: **Project → Settings → Environment Variables**, then redeploy):
+
+| Variable | Value |
+|---|---|
+| `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `SUPABASE_SERVICE_KEY` | the `service_role` key |
+| `SUPABASE_BUCKET` (optional) | bucket name, default `swapify` |
+
+4. The first time the app saves, it creates the bucket `swapify` by itself if it does not exist.
+
+What happens after that:
+
+- On start (cold start on Vercel) the app downloads `swapify.db` from the bucket before it opens the database.
+- After every successful change request (register, booking, admin action, …) it writes a fresh snapshot of the SQLite file to the bucket before answering the request. Normal page loads do not upload anything.
+
+Limits to know about: SQLite inside a serverless function is still one file per instance, so two warm
+Vercel instances can overwrite each other's changes, and the newest upload wins. The app remains
+good for the demo and the data now survives restarts and redeploys, but it is not a replacement for
+moving the tables to Supabase Postgres (that would mean rewriting every query in `src/routes/`).
 
 ## Demo video checklist
 

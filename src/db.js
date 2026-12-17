@@ -225,8 +225,11 @@ CREATE TABLE IF NOT EXISTS revoked_tokens(
 );
 `;
 
-function initDb() {
+async function initDb(opts = {}) {
   if (_db) return _db;
+  if (!opts.fresh) {
+    try { await require('./supabase').restore(DB_PATH); } catch (e) { console.warn('[supabase] restore failed:', e.message); }
+  }
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   _db = new DatabaseSync(DB_PATH);
   _db.exec('PRAGMA journal_mode = WAL;');

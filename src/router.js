@@ -1,5 +1,6 @@
 'use strict';
-const { getDb } = require('./db');
+const { getDb, DB_PATH } = require('./db');
+const supabase = require('./supabase');
 const { ApiError, parseToken, isTokenRevoked } = require('./util');
 
 function readBody(req, limit) {
@@ -93,6 +94,9 @@ function createRouter() {
       const out = await matched.handler({
         req, res, url, params, query: url.searchParams, body, user, token
       });
+      if (req.method !== 'GET' && req.method !== 'HEAD' && supabase.isEnabled()) {
+        await supabase.save(getDb(), DB_PATH);
+      }
       if (out !== undefined && !res.writableEnded) sendJson(res, 200, out);
     } catch (err) {
       if (err instanceof ApiError) {

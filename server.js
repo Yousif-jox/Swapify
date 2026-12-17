@@ -21,7 +21,6 @@ const MIME = {
   '.woff2': 'font/woff2'
 };
 
-const db = initDb();
 const router = createRouter();
 for (const name of ['account', 'skills', 'discovery', 'sessions', 'credits', 'engagement', 'admin', 'notifications']) {
   require('./src/routes/' + name)(router);
@@ -67,6 +66,8 @@ const server = http.createServer((req, res) => {
 const { sweep } = require('./src/util');
 setInterval(() => { try { sweep(); } catch (e) { console.error('[sweep]', e.message); } }, 60 * 1000).unref();
 
-server.listen(PORT, () => {
-  console.log('Swapify is running:  http://localhost:' + PORT);
-});
+initDb().then(() => {
+  server.listen(PORT, () => {
+    console.log('Swapify is running:  http://localhost:' + PORT);
+  });
+}).catch((e) => { console.error('startup failed', e); process.exit(1); });

@@ -25,7 +25,7 @@ function slotOccurrences(slots) {
       if (st.getTime() <= now.getTime()) continue;
       out.push({
         slotId: s.id, date: ymdOf(d), start_time: s.start_time, end_time: s.end_time, ts: st.getTime(),
-        label: DAY_SHORT[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' · ' + s.start_time + '–' + s.end_time
+        label: iDayShort(d.getDay()) + ' ' + d.getDate() + ' ' + iMonth(d.getMonth()) + ' · ' + timeRange(s)
       });
       count++;
     }
@@ -150,7 +150,7 @@ async function DashboardView({ root }) {
   const upcoming = sessions.filter(s => ['accepted', 'requested'].includes(s.status)).sort(bySchedule).slice(0, 4);
   const rep = me.reputation || { count: 0, score: 3.5 };
   const today = new Date();
-  const dateStr = DAY_NAMES[today.getDay()] + ', ' + today.getDate() + ' ' + MONTHS[today.getMonth()] + ' ' + today.getFullYear();
+  const dateStr = iDayName(today.getDay()) + (isAr() ? '، ' : ', ') + today.getDate() + ' ' + iMonth(today.getMonth()) + ' ' + today.getFullYear();
 
   function attentionText(s) {
     const who = s.other.name.split(' ')[0];
@@ -225,7 +225,7 @@ async function ExploreView({ root, query }) {
       '<div class="row wrap" style="gap:10px;align-items:flex-end">' +
         '<div class="field" style="flex:2;min-width:200px"><label>Search</label><input class="input" name="q" value="' + esc(q.q) + '" placeholder="Skill, topic or teacher name"></div>' +
         '<div class="field" style="flex:1;min-width:140px"><label>Category</label><select class="select" name="category"><option value="">All categories</option>' + cats.map(c => '<option value="' + c.id + '"' + (String(c.id) === String(q.category) ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></div>' +
-        '<div class="field" style="flex:1;min-width:120px"><label>Weekday</label><select class="select" name="day"><option value="">Any day</option>' + DAY_NAMES.map((d, i) => '<option value="' + i + '"' + (String(i) === String(q.day) ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></div>' +
+        '<div class="field" style="flex:1;min-width:120px"><label>Weekday</label><select class="select" name="day"><option value="">Any day</option>' + DAY_NAMES.map((d, i) => '<option value="' + i + '"' + (String(i) === String(q.day) ? ' selected' : '') + '>' + iDayName(i) + '</option>').join('') + '</select></div>' +
         '<div class="field" style="width:110px"><label>Max price</label><select class="select" name="maxPrice"><option value="">Any</option><option value="1"' + (q.maxPrice === '1' ? ' selected' : '') + '>1 credit</option><option value="2"' + (q.maxPrice === '2' ? ' selected' : '') + '>≤ 2</option><option value="3"' + (q.maxPrice === '3' ? ' selected' : '') + '>≤ 3</option></select></div>' +
         '<div class="field" style="width:130px"><label>Min rating</label><select class="select" name="minRating"><option value="">Any</option><option value="3.5"' + (q.minRating === '3.5' ? ' selected' : '') + '>3.5+</option><option value="4"' + (q.minRating === '4' ? ' selected' : '') + '>4.0+</option><option value="4.5"' + (q.minRating === '4.5' ? ' selected' : '') + '>4.5+</option></select></div>' +
         '<div class="field" style="width:150px"><label>Sort by</label><select class="select" name="sort"><option value="relevance"' + (q.sort === 'relevance' ? ' selected' : '') + '>Top rated</option><option value="price_asc"' + (q.sort === 'price_asc' ? ' selected' : '') + '>Price: low to high</option><option value="price_desc"' + (q.sort === 'price_desc' ? ' selected' : '') + '>Price: high to low</option><option value="newest"' + (q.sort === 'newest' ? ' selected' : '') + '>Newest</option></select></div>' +
@@ -750,7 +750,7 @@ async function SkillsView({ root }) {
       '</div>' +
       '<div class="hr"></div>' +
       '<div class="row wrap" style="gap:6px;align-items:center"><span class="small" style="font-weight:600">' + icon('clock', 14) + ' Weekly slots:</span>' +
-        (s.slots.length ? s.slots.map(sl => '<span class="tag" style="padding:5px 9px">' + esc(DAY_SHORT[sl.day] + ' ' + sl.start_time + '–' + sl.end_time) + '<button class="btn-link" data-del-slot="' + sl.id + '" style="color:#94a3b8;margin-left:3px;font-size:1rem;line-height:1" title="Remove slot">×</button></span>').join('') : '<span class="small muted">none — learners cannot book until you add at least one slot</span>') +
+        (s.slots.length ? s.slots.map(sl => '<span class="tag" style="padding:5px 9px">' + esc(iDayShort(sl.day) + ' ' + timeRange(sl)) + '<button class="btn-link" data-del-slot="' + sl.id + '" style="color:#94a3b8;margin-left:3px;font-size:1rem;line-height:1" title="Remove slot">×</button></span>').join('') : '<span class="small muted">none — learners cannot book until you add at least one slot</span>') +
       '</div>' +
       '<form class="row wrap mt-12" data-slot-form="' + s.id + '" style="gap:8px;align-items:center">' +
         '<select class="select" name="day" style="width:140px">' + dayOptions(1) + '</select>' +
@@ -1209,7 +1209,7 @@ async function PublicProfileView({ root, params }) {
         '<div class="row wrap mt-12" style="gap:8px">' +
           '<span class="badge-chip">' + icon('star', 14) + 'Rating ' + u.reputation.score.toFixed(2) + (u.reputation.count ? ' · ' + u.reputation.count + ' review' + (u.reputation.count > 1 ? 's' : '') : ' · new teacher') + '</span>' +
           '<span class="badge-chip">' + icon('check', 14) + u.completed_as_teacher + ' session' + (u.completed_as_teacher === 1 ? '' : 's') + ' taught</span>' +
-          (u.badges || []).map(b => '<span class="badge-chip">' + icon('award', 14) + badgeLabel(b) + '</span>').join('') +
+          (u.badges || []).map(b => '<span class="badge-chip">' + icon('award', 14) + badgeLabel(b.badge) + '</span>').join('') +
         '</div></div>' +
       (isMe ? '<a class="btn" style="background:#fff;color:#3730a3" href="#/app/profile">Edit my profile</a>' :
         '<div class="row">' +

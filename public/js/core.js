@@ -118,28 +118,48 @@ function parseYmd(ymd) {
   const p = String(ymd).split('-').map(Number);
   return new Date(p[0], p[1] - 1, p[2]);
 }
+function isAr() { return !!(window.I18N && window.I18N.lang === 'ar'); }
+function iDayName(i) { return window.I18N ? window.I18N.dayName(i) : DAY_NAMES[i]; }
+function iDayShort(i) { return window.I18N ? window.I18N.dayShort(i) : DAY_SHORT[i]; }
+function iMonth(i) { return window.I18N ? window.I18N.monthName(i) : MONTHS[i]; }
 function fmtDate(ymd) {
   if (!ymd) return '—';
   const d = parseYmd(ymd);
-  return DAY_SHORT[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+  return iDayShort(d.getDay()) + ', ' + d.getDate() + ' ' + iMonth(d.getMonth()) + ' ' + d.getFullYear();
 }
 function fmtDateShort(ymd) {
   if (!ymd) return '—';
   const d = parseYmd(ymd);
-  return DAY_SHORT[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  return iDayShort(d.getDay()) + ' ' + d.getDate() + ' ' + iMonth(d.getMonth());
 }
 function dateTile(ymd, cls) {
   const d = parseYmd(ymd);
-  return '<div class="date-tile ' + (cls || '') + '"><b>' + d.getDate() + '</b><span>' + MONTHS[d.getMonth()] + '</span></div>';
+  return '<div class="date-tile ' + (cls || '') + '"><b>' + d.getDate() + '</b><span>' + iMonth(d.getMonth()) + '</span></div>';
 }
-function dayShort(day) { return DAY_SHORT[day]; }
-function slotText(sl) { return DAY_NAMES[sl.day] + ' ' + sl.start_time + '–' + sl.end_time; }
-function nextSlotText(ns) { return ns ? DAY_SHORT[parseYmd(ns.date).getDay()] + ' ' + parseYmd(ns.date).getDate() + ' ' + MONTHS[parseYmd(ns.date).getMonth()] + ' · ' + ns.start_time + '–' + ns.end_time : 'No upcoming slot'; }
+function dayShort(day) { return iDayShort(day); }
+function timeRange(sl) {
+  const t = sl.start_time + '–' + sl.end_time;
+  return isAr() ? '\u2066' + t + '\u2069' : t;
+}
+function slotText(sl) { return iDayName(sl.day) + ' ' + timeRange(sl); }
+function nextSlotText(ns) {
+  if (!ns) return isAr() ? 'مفيش وقت جاي' : 'No upcoming slot';
+  const d = parseYmd(ns.date);
+  return iDayShort(d.getDay()) + ' ' + d.getDate() + ' ' + iMonth(d.getMonth()) + ' · ' + timeRange(ns);
+}
 function timeAgo(iso) {
   if (!iso) return '';
   const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return 'just now';
-  const m = Math.floor(s / 60); if (m < 60) return m + ' min ago';
+  if (s < 60) return isAr() ? 'دلوقتي' : 'just now';
+  const m = Math.floor(s / 60);
+  if (isAr()) {
+    if (m < 60) return 'من ' + m + ' دقيقة';
+    const h = Math.floor(m / 60); if (h < 24) return 'من ' + h + ' ساعة';
+    const d = Math.floor(h / 24); if (d < 7) return 'من ' + d + ' يوم';
+    const dt = new Date(iso);
+    return dt.getDate() + ' ' + iMonth(dt.getMonth()) + ' ' + dt.getFullYear();
+  }
+  if (m < 60) return m + ' min ago';
   const h = Math.floor(m / 60); if (h < 24) return h + ' hour' + (h > 1 ? 's' : '') + ' ago';
   const d = Math.floor(h / 24); if (d < 7) return d + ' day' + (d > 1 ? 's' : '') + ' ago';
   const dt = new Date(iso);
@@ -148,15 +168,21 @@ function timeAgo(iso) {
 function fmtDateTime(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
-  return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  return d.getDate() + ' ' + iMonth(d.getMonth()) + ' ' + d.getFullYear() + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 function fmtClock(iso) {
   const d = new Date(iso);
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
-function statusLabel(s) { return String(s || '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()); }
+function statusLabel(s) {
+  if (window.I18N) return window.I18N.statusLabel(s);
+  return String(s || '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+}
 function pill(status) { return '<span class="pill pill-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>'; }
-function badgeLabel(level) { return level + ' session' + (level > 1 ? 's' : '') + ' taught'; }
+function badgeLabel(level) {
+  if (isAr()) return level + ' جلسة تم تدريسها';
+  return level + ' session' + (level > 1 ? 's' : '') + ' taught';
+}
 
 /* ------------------------------------------------------------------ api */
 class ApiErr extends Error {
@@ -271,7 +297,7 @@ function wireStarPickers(root) {
   });
 }
 function dayOptions(selected) {
-  return DAY_NAMES.map((d, i) => '<option value="' + i + '"' + (i === Number(selected) ? ' selected' : '') + '>' + d + '</option>').join('');
+  return DAY_NAMES.map((d, i) => '<option value="' + i + '"' + (i === Number(selected) ? ' selected' : '') + '>' + iDayName(i) + '</option>').join('');
 }
 
 /* ------------------------------------------------------------------ shell */
