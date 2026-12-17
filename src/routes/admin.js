@@ -6,16 +6,6 @@ const { ApiError, str, num } = U;
 
 const REJECT_CODES = ['Incomplete or unclear profile', 'Name does not match student records', 'Suspicious activity', 'Unverifiable identity'];
 
-function csvCell(v) {
-  const s = v === null || v === undefined ? '' : String(v);
-  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-}
-function csvSection(title, cols, rows) {
-  const lines = [title, cols.join(',')];
-  for (const r of rows) lines.push(cols.map(c => csvCell(r[c])).join(','));
-  return lines.join('\n');
-}
-
 function userBrief(id) {
   const u = getDb().prepare('SELECT id, name, email, color, status, role FROM users WHERE id=?').get(id);
   return u || null;
@@ -47,8 +37,9 @@ module.exports = function register(r) {
 
   // ---------- S7 Verification ----------
   r.get('/api/admin/verification', () => {
+    U.sweep();
     const db = getDb();
-    const rows = db.prepare("SELECT id, name, email, faculty, year, bio, color, verified_at, created_at FROM users WHERE status='pending' ORDER BY verified_at ASC, id ASC").all();
+    const rows = db.prepare("SELECT id, name, email, faculty, year, bio, color, status, verified_at, created_at FROM users WHERE status IN ('pending','expired') ORDER BY (status='pending') DESC, verified_at ASC, id ASC").all();
     const done = db.prepare("SELECT id, name, email, status, reject_reason, approved_at, verified_at FROM users WHERE status IN ('active','rejected') AND role='student' ORDER BY COALESCE(approved_at, verified_at) DESC LIMIT 8").all();
     return { queue: rows, recent: done, reason_codes: REJECT_CODES };
   }, { auth: 'admin' });
@@ -57,7 +48,7 @@ module.exports = function register(r) {
     const db = getDb();
     const t = db.prepare('SELECT * FROM users WHERE id=?').get(Number(params.id));
     if (!t) throw new ApiError(404, 'User not found');
-    if (t.status !== 'pending') throw new ApiError(400, 'This account is not waiting for verification');
+    if (t.status !== 'pending' && t.status !== 'expired') throw new ApiError(400, 'This account is not waiting for verification');
     db.prepare("UPDATE users SET status='active', approved_at=?, reject_reason=NULL WHERE id=?").run(U.nowIso(), t.id);
     U.notify(t.id, 'account', 'Account approved', 'Welcome to Swapify! Your account was verified. You can now search, book sessions and offer skills.', '#/app');
     U.audit(user.id, 'account.approve', 'user:' + t.id, t.name + ' (' + t.email + ')');
@@ -68,7 +59,7 @@ module.exports = function register(r) {
     const db = getDb();
     const t = db.prepare('SELECT * FROM users WHERE id=?').get(Number(params.id));
     if (!t) throw new ApiError(404, 'User not found');
-    if (t.status !== 'pending') throw new ApiError(400, 'This account is not waiting for verification');
+    if (t.status !== 'pending' && t.status !== 'expired') throw new ApiError(400, 'This account is not waiting for verification');
     const code = str(body.code, 'Reason', { required: true });
     if (!REJECT_CODES.includes(code)) throw new ApiError(400, 'Pick a reason from the list');
     const note = str(body.note, 'Note', { max: 300 });
@@ -256,10 +247,10 @@ module.exports = function register(r) {
       .map(t => ({ ...t, reputation: U.avgRating(t.id, 'learner') }));
     const days = [];
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(); d.setDate(d.getDate() - i);
-      const key = U.localDate(d);
-      const iso = d.toISOString().slice(0, 10);
-      days.push({ day: key, signups: db.prepare('SELECT COUNT(*) AS n FROM users WHERE substr(created_at,1,10)=?').get(iso).n });
+      const key = U.localDate(new Date(Date.now() - i * 24 * U.HOUR));
+      const fromIso = new Date(U.cairoMs(key, '00:00')).toISOString();
+      const toIso = new Date(U.cairoMs(key, '00:00') + 24 * U.HOUR).toISOString();
+      days.push({ day: key, signups: db.prepare('SELECT COUNT(*) AS n FROM users WHERE created_at >= ? AND created_at < ?').get(fromIso, toIso).n });
     }
     const ledgerTotals = db.prepare("SELECT type, COUNT(*) AS n, COALESCE(SUM(ABS(delta)),0) AS volume FROM ledger GROUP BY type").all();
     return {
@@ -298,10 +289,10 @@ module.exports = function register(r) {
     const ratings = db.prepare('SELECT * FROM ratings ORDER BY id').all();
     const csv = [
       'Swapify platform export,' + new Date().toISOString(),
-      csvSection('USERS', ['id', 'name', 'email', 'role', 'status', 'faculty', 'year', 'created_at'], users),
-      csvSection('SESSIONS', ['id', 'skill_id', 'learner_id', 'teacher_id', 'date', 'start_time', 'end_time', 'price', 'status', 'created_at'], sessions),
-      csvSection('LEDGER', ['id', 'user_id', 'delta', 'type', 'ref', 'note', 'created_at'], ledger),
-      csvSection('RATINGS', ['id', 'session_id', 'rater_id', 'ratee_id', 'rater_role', 'stars', 'review', 'created_at'], ratings)
+      U.csvSection('USERS', ['id', 'name', 'email', 'role', 'status', 'faculty', 'year', 'created_at'], users),
+      U.csvSection('SESSIONS', ['id', 'skill_id', 'learner_id', 'teacher_id', 'date', 'start_time', 'end_time', 'price', 'status', 'created_at'], sessions),
+      U.csvSection('LEDGER', ['id', 'user_id', 'delta', 'type', 'ref', 'note', 'created_at'], ledger),
+      U.csvSection('RATINGS', ['id', 'session_id', 'rater_id', 'ratee_id', 'rater_role', 'stars', 'review', 'created_at'], ratings)
     ].join('\n\n') + '\n';
     res.writeHead(200, {
       'Content-Type': 'text/csv; charset=utf-8',

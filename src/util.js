@@ -11,20 +11,46 @@ class ApiError extends Error {
 }
 
 const HOUR = 3600 * 1000;
+const TZ = 'Africa/Cairo';
 
 function nowIso() { return new Date().toISOString(); }
 function addMs(iso, ms) { return new Date(new Date(iso).getTime() + ms).toISOString(); }
 function addHours(iso, h) { return addMs(iso, h * HOUR); }
-function todayStr(d) { const x = d || new Date(); return localDate(x); }
-function localDate(d) {
-  const p = (n) => String(n).padStart(2, '0');
-  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+
+// The platform works on Cairo wall-clock time, whatever timezone the server runs in.
+const cairoFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+});
+function cairoParts(ms) {
+  const p = {};
+  for (const part of cairoFmt.formatToParts(new Date(ms))) p[part.type] = part.value;
+  return { y: Number(p.year), m: Number(p.month), d: Number(p.day), hh: p.hour === '24' ? 0 : Number(p.hour), mm: Number(p.minute), ss: Number(p.second) };
 }
-function sessionStartMs(s) { return new Date(s.date + 'T' + s.start_time + ':00').getTime(); }
-function sessionEndMs(s) { return new Date(s.date + 'T' + s.end_time + ':00').getTime(); }
+function todayStr(d) { return localDate(d); }
+function localDate(d) {
+  const ms = d === undefined ? Date.now() : (d instanceof Date ? d.getTime() : new Date(d).getTime());
+  const p = cairoParts(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return p.y + '-' + pad(p.m) + '-' + pad(p.d);
+}
+// Cairo date + "HH:MM" -> UTC milliseconds
+function cairoMs(dateStr, timeStr) {
+  const [y, mo, d] = String(dateStr).split('-').map(Number);
+  const [hh, mm] = String(timeStr || '00:00').split(':').map(Number);
+  const guess = Date.UTC(y, mo - 1, d, hh || 0, mm || 0, 0);
+  let res = guess;
+  for (let i = 0; i < 2; i++) {
+    const p = cairoParts(res);
+    res = guess - (Date.UTC(p.y, p.m - 1, p.d, p.hh, p.mm, p.ss) - res);
+  }
+  return res;
+}
+function sessionStartMs(s) { return cairoMs(s.date, s.start_time); }
+function sessionEndMs(s) { return cairoMs(s.date, s.end_time); }
 function fmtDate(dateStr) {
-  const d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const d = new Date(dateStr + 'T00:00:00Z');
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 function hashPassword(pw) {
@@ -35,15 +61,20 @@ function hashPassword(pw) {
 function verifyPassword(pw, stored) {
   if (!stored || !stored.includes(':')) return false;
   const [salt, hash] = stored.split(':');
-  const got = crypto.scryptSync(String(pw), salt, 32).toString('hex');
-  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(got, 'hex'));
+  if (!/^[0-9a-f]{64}$/i.test(hash || '')) return false;
+  const got = crypto.scryptSync(String(pw), salt, 32);
+  const want = Buffer.from(hash, 'hex');
+  if (want.length !== got.length) return false;
+  return crypto.timingSafeEqual(want, got);
 }
 function newToken() { return crypto.randomBytes(24).toString('hex'); }
 
 // Signed login token: "<user id>.<expires ms>.<hmac>". It carries no database row, so every
 // serverless instance can verify it with the same secret.
 const TOKEN_SECRET = process.env.SWAPIFY_SECRET || 'swapify-demo-token-secret';
-const TOKEN_TTL = 7 * 24 * HOUR;
+// NFR2: a session ends after 30 minutes of inactivity; the router slides the expiry
+// forward on every authenticated request.
+const TOKEN_TTL = 30 * 60 * 1000;
 function tokenSig(payload) {
   return crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('hex').slice(0, 24);
 }
@@ -162,6 +193,7 @@ function sweep() {
   const db = getDb();
   const now = Date.now();
   const nowIsoStr = new Date(now).toISOString();
+  const DAY = 24 * HOUR;
 
   // 24-hour request expiry (FR7.2)
   const stale = db.prepare("SELECT * FROM sessions WHERE status='requested' AND expires_at < ?").all(nowIsoStr);
@@ -170,6 +202,17 @@ function sweep() {
     if (r.changes) {
       notify(s.learner_id, 'session', 'Request expired', 'Your session request #' + s.id + ' was not answered within 24 hours and has expired.', '#/app/sessions');
       notify(s.teacher_id, 'session', 'Request expired', 'Session request #' + s.id + ' expired because it was not answered within 24 hours.', '#/app/sessions');
+    }
+  }
+
+  // reschedule proposals must be answered within 24 hours (FR7.5)
+  const rsCut = new Date(now - DAY).toISOString();
+  const rsStale = db.prepare("SELECT * FROM sessions WHERE status='accepted' AND reschedule_date IS NOT NULL AND reschedule_at IS NOT NULL AND reschedule_at < ?").all(rsCut);
+  for (const s of rsStale) {
+    const r = db.prepare('UPDATE sessions SET reschedule_date=NULL, reschedule_start=NULL, reschedule_end=NULL, reschedule_by=NULL, reschedule_at=NULL WHERE id=?').run(s.id);
+    if (r.changes) {
+      notify(s.learner_id, 'session', 'Reschedule request expired', 'The proposed new time for session #' + s.id + ' was not answered within 24 hours. The original time stays.', '#/app/sessions/' + s.id);
+      notify(s.teacher_id, 'session', 'Reschedule request expired', 'The proposed new time for session #' + s.id + ' was not answered within 24 hours. The original time stays.', '#/app/sessions/' + s.id);
     }
   }
 
@@ -196,13 +239,59 @@ function sweep() {
     }
   }
 
+  // chat retention: messages are deleted 90 days after the session end (FR17.4)
+  const chatSessions = db.prepare('SELECT DISTINCT s.* FROM sessions s JOIN messages m ON m.session_id = s.id').all();
+  for (const s of chatSessions) {
+    if (sessionEndMs(s) + 90 * DAY < now) db.prepare('DELETE FROM messages WHERE session_id=?').run(s.id);
+  }
+
+  // pending verification expires after 7 days without an admin decision (FR13.4)
+  const pendCut = new Date(now - 7 * DAY).toISOString();
+  const pendStale = db.prepare("SELECT * FROM users WHERE role='student' AND status='pending' AND verified_at IS NOT NULL AND verified_at < ?").all(pendCut);
+  for (const u of pendStale) {
+    const r = db.prepare("UPDATE users SET status='expired' WHERE id=? AND status='pending'").run(u.id);
+    if (r.changes) {
+      notify(u.id, 'account', 'Verification request expired', 'Your verification request waited 7 days without an admin decision and has expired. Open the app to send it again.', '#/pending');
+      notifyAdmins('admin', 'Verification request expired', u.name + ' (' + u.email + ') waited 7 days without a decision, so the request expired.', '#/app/admin/verify');
+    }
+  }
+
+  // 14-day deletion grace period: anonymise the profile, keep history rows (FR19.3)
+  const delCut = new Date(now - 14 * DAY).toISOString();
+  const delUsers = db.prepare("SELECT * FROM users WHERE role='student' AND deletion_requested_at IS NOT NULL AND deletion_requested_at < ? AND status<>'deleted'").all(delCut);
+  for (const u of delUsers) {
+    db.prepare("UPDATE users SET name='Deleted user', email=?, pass_hash=?, status='deleted', bio='', faculty='', color='#9ca3af', reject_reason=NULL, deletion_requested_at=NULL, approved_at=NULL WHERE id=?")
+      .run('deleted-user-' + u.id + '@deleted.local', 'deleted:' + newToken(), u.id);
+    db.prepare("UPDATE skills SET status='archived' WHERE owner_id=? AND status<>'archived'").run(u.id);
+    db.prepare("UPDATE sessions SET status='cancelled' WHERE learner_id=? AND status='requested'").run(u.id);
+    db.prepare('DELETE FROM auth_tokens WHERE user_id=?').run(u.id);
+    db.prepare('DELETE FROM verification_codes WHERE user_id=?').run(u.id);
+    db.prepare('DELETE FROM notifications WHERE user_id=?').run(u.id);
+    db.prepare('DELETE FROM interests WHERE user_id=?').run(u.id);
+    db.prepare('DELETE FROM favourites WHERE user_id=? OR teacher_id=?').run(u.id, u.id);
+    db.prepare('DELETE FROM match_dismissals WHERE user_id=? OR teacher_id=?').run(u.id, u.id);
+    db.prepare('DELETE FROM blocks WHERE user_id=? OR blocked_id=?').run(u.id, u.id);
+    db.prepare('DELETE FROM notification_mutes WHERE user_id=?').run(u.id);
+    audit(null, 'account.delete', 'user:' + u.id, '14-day grace period ended; profile anonymised and history kept');
+  }
+
   db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(nowIsoStr);
 }
 
+function csvCell(v) {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function csvSection(title, cols, rows) {
+  const lines = [title, cols.join(',')];
+  for (const r of rows) lines.push(cols.map(c => csvCell(r[c])).join(','));
+  return lines.join('\n');
+}
+
 module.exports = {
-  ApiError, HOUR, nowIso, addMs, addHours, todayStr, localDate, sessionStartMs, sessionEndMs, fmtDate,
+  ApiError, HOUR, nowIso, addMs, addHours, todayStr, localDate, cairoMs, sessionStartMs, sessionEndMs, fmtDate,
   hashPassword, verifyPassword, newToken, code6, str, num,
   signToken, parseToken, isTokenRevoked,
   addLedger, balanceOf, currentPolicy, notify, notifyAdmins, audit, adminIds,
-  avgRating, evaluateBadges, badgesOf, completeSession, sweep, BADGE_LEVELS
+  avgRating, evaluateBadges, badgesOf, completeSession, sweep, BADGE_LEVELS, csvCell, csvSection
 };

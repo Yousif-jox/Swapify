@@ -5,16 +5,18 @@ const U = require('../util');
 const { ApiError, str, num } = U;
 
 function nextSlotOf(slots) {
-  const now = new Date();
+  const now = Date.now();
+  const base = U.localDate(new Date(now));
+  const [by, bm, bd] = base.split('-').map(Number);
   let best = null;
   for (const s of slots) {
     for (let i = 0; i < 8; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-      if (d.getDay() !== s.day) continue;
-      const [h, m] = s.start_time.split(':').map(Number);
-      const st = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
-      if (st.getTime() > now.getTime()) {
-        const cand = { date: U.localDate(d), day: s.day, start_time: s.start_time, end_time: s.end_time, ts: st.getTime() };
+      const d = new Date(Date.UTC(by, bm - 1, bd + i));
+      if (d.getUTCDay() !== s.day) continue;
+      const dateStr = d.toISOString().slice(0, 10);
+      const st = U.cairoMs(dateStr, s.start_time);
+      if (st > now) {
+        const cand = { date: dateStr, day: s.day, start_time: s.start_time, end_time: s.end_time, ts: st };
         if (!best || cand.ts < best.ts) best = cand;
         break;
       }
@@ -87,10 +89,39 @@ module.exports = function register(r) {
   }, { auth: 'active' });
 
   // ---------- S11 Matching ----------
+  // FR6.2: matches are ranked by rating first, then by how many of the teacher's
+  // slots overlap the learner's own free slots, then by the teacher's response rate.
+  function overlapCount(teacherSlots, mySlots) {
+    let n = 0;
+    for (const t of teacherSlots) {
+      if (mySlots.some(m => m.day === t.day && m.start_time < t.end_time && t.start_time < m.end_time)) n++;
+    }
+    return n;
+  }
+  function responseRate(teacherId) {
+    const r = getDb().prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('requested','expired') THEN 1 ELSE 0 END) AS unanswered FROM sessions WHERE teacher_id=?").get(teacherId);
+    if (!r.total) return 0;
+    return Math.round(((r.total - (r.unanswered || 0)) / r.total) * 100) / 100;
+  }
+  function attachMatchMetrics(cards, mySlots) {
+    for (const c of cards) {
+      c.fit = c.teacher.reputation.score;
+      c.overlap = overlapCount(c.slots, mySlots);
+      c.response_rate = responseRate(c.teacher.id);
+    }
+  }
+  function byMatchRank(a, b) {
+    return (b.teacher.reputation.score - a.teacher.reputation.score || 0)
+      || (b.overlap - a.overlap)
+      || (b.response_rate - a.response_rate)
+      || (b.fit - a.fit);
+  }
+
   r.get('/api/matches', ({ user }) => {
     const db = getDb();
     const interests = db.prepare('SELECT * FROM interests WHERE user_id=?').all(user.id);
     const dismissed = new Set(db.prepare('SELECT teacher_id FROM match_dismissals WHERE user_id=?').all(user.id).map(x => x.teacher_id));
+    const mySlots = db.prepare("SELECT a.day, a.start_time, a.end_time FROM availability a JOIN skills s ON s.id=a.skill_id WHERE s.owner_id=? AND s.status='active'").all(user.id);
     const catIds = [...new Set(interests.map(i => i.category_id))];
     let cards = [];
     let reason = 'Based on your learning interests';
@@ -98,25 +129,25 @@ module.exports = function register(r) {
       const placeholders = catIds.map(() => '?').join(',');
       let rows = db.prepare(activeSkillsBase() + ' AND s.category_id IN (' + placeholders + ')').all(...catIds);
       cards = rows.map(cardOf).filter(c => c.teacher.id !== user.id && !dismissed.has(c.teacher.id));
+      attachMatchMetrics(cards, mySlots);
       for (const c of cards) {
         const mine = interests.filter(i => i.category_id === c.category_id);
         const named = mine.find(i => i.skill_name && (c.title.toLowerCase().includes(i.skill_name.toLowerCase()) || i.skill_name.toLowerCase().includes(c.title.toLowerCase())));
         if (named) c.reason = 'You want to learn ' + named.skill_name;
         else if (mine.length) c.reason = 'You are interested in ' + c.category;
         else c.reason = 'Matches your interests';
-        c.fit = c.teacher.reputation.score + (c.next_slot ? 0.1 : 0);
       }
-      cards.sort((a, b) => b.fit - a.fit);
+      cards.sort(byMatchRank);
     }
     if (cards.length < 4) {
-      // fall back to the best rated teachers so the page is never empty
+      // fall back to the best ranked teachers so the page is never empty
       const rows = db.prepare(activeSkillsBase()).all();
       const seen = new Set(cards.map(c => c.id));
       const extra = rows.map(cardOf).filter(c => c.teacher.id !== user.id && !dismissed.has(c.teacher.id) && !seen.has(c.id));
-      extra.sort((a, b) => b.teacher.reputation.score - a.teacher.reputation.score);
+      attachMatchMetrics(extra, mySlots);
+      extra.sort(byMatchRank);
       for (const c of extra.slice(0, 4 - cards.length)) {
         c.reason = catIds.length ? 'Popular with other students' : 'Add your learning interests to personalise this list';
-        c.fit = c.teacher.reputation.score;
         cards.push(c);
       }
       if (catIds.length) reason = 'Based on your learning interests';
@@ -166,7 +197,7 @@ module.exports = function register(r) {
     const db = getDb();
     const u = db.prepare('SELECT id, name, color, faculty, year, bio, created_at FROM users WHERE id=?').get(Number(params.id));
     if (!u) throw new ApiError(404, 'User not found');
-    const skills = db.prepare("SELECT s.*, c.name AS category FROM skills s JOIN categories c ON c.id=s.category_id WHERE s.owner_id=? AND s.status='active' AND c.active=1").all(u.id);
+    const skills = db.prepare("SELECT s.*, c.name AS category FROM skills s JOIN categories c ON c.id=s.category_id JOIN users o ON o.id=s.owner_id AND o.status='active' WHERE s.owner_id=? AND s.status='active' AND c.active=1").all(u.id);
     const cards = skills.map(skill => ({
       id: skill.id, title: skill.title, description: skill.description, price: skill.price, level: skill.level, format: skill.format,
       category: skill.category, slots: db.prepare('SELECT id, day, start_time, end_time FROM availability WHERE skill_id=? ORDER BY day, start_time').all(skill.id),

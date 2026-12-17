@@ -5,7 +5,9 @@
   "description": "Swapify - student skill exchange platform (CSE251 bonus implementation)",
   "scripts": {
     "start": "node server.js",
-    "reset": "node src/reset.js"
+    "reset": "node src/reset.js",
+    "test": "node --test \"tests/*.test.js\"",
+    "test:coverage": "node --test --experimental-test-coverage \"tests/*.test.js\""
   },
   "engines": {
     "node": ">=22.5.0 <25"

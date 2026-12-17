@@ -122,6 +122,7 @@ create table if not exists public.sessions (
   reschedule_start text,
   reschedule_end text,
   reschedule_by bigint,
+  reschedule_at text,
   confirmed_learner integer not null default 0,
   confirmed_teacher integer not null default 0,
   completed_at text,
@@ -239,6 +240,9 @@ create table if not exists public.reminders (
   session_id bigint primary key,
   sent_at text not null
 );
+
+-- Added later: the time a reschedule proposal was made (it expires after 24 hours).
+alter table public.sessions add column if not exists reschedule_at text;
 
 -- Lock the tables down: only the server key (service_role) can read or write them.
 alter table public.users enable row level security;

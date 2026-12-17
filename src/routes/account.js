@@ -6,6 +6,7 @@ const { ApiError, str, num } = U;
 
 const EMAIL_RE = /^[a-z0-9._%+-]+@aiu\.edu\.eg$/i;
 const CODE_TTL_MS = 10 * 60 * 1000;
+const VERIFY_TTL_MS = 7 * 24 * 3600 * 1000;
 
 function issueCode(userId, purpose, payload) {
   const db = getDb();
@@ -42,6 +43,7 @@ function meShape(user) {
     created_at: user.created_at, verified: !!user.verified_at,
     reject_reason: user.reject_reason || null,
     deletion_requested_at: user.deletion_requested_at || null,
+    verification_expires_at: (user.status === 'pending' || user.status === 'expired') && user.verified_at ? U.addMs(user.verified_at, VERIFY_TTL_MS) : null,
     balance: U.balanceOf(user.id), unread, badges: U.badgesOf(user.id),
     reputation: U.avgRating(user.id, 'learner'), as_learner_rating: U.avgRating(user.id, 'teacher'),
     policy: U.currentPolicy()
@@ -142,9 +144,22 @@ module.exports = function register(r) {
     if (user.status === 'unverified') throw new ApiError(403, 'Verify your e-mail first. We can send you a new code.', 'UNVERIFIED');
     if (user.status === 'rejected') throw new ApiError(403, 'Your verification was rejected. You can submit an appeal.', 'REJECTED');
     if (user.status === 'suspended') throw new ApiError(403, 'Your account is suspended. You can submit an appeal.', 'SUSPENDED');
+    if (user.status === 'deleted') throw new ApiError(401, 'Incorrect e-mail or password', 'BAD_CREDENTIALS');
     const token = issueToken(user);
     return { ok: true, token, user: meShape(user) };
   });
+
+  // FR13.4: per UC-23 A2 a user whose pending verification expired can send the request again.
+  r.post('/api/auth/requeue', ({ user }) => {
+    const db = getDb();
+    if (user.role === 'admin' || user.status === 'active') throw new ApiError(400, 'Your account is already active');
+    if (user.status !== 'expired') throw new ApiError(400, 'Only an expired verification request can be sent again');
+    db.prepare("UPDATE users SET status='pending', verified_at=? WHERE id=?").run(U.nowIso(), user.id);
+    U.notifyAdmins('admin', 'Verification request sent again', user.name + ' (' + user.email + ') sent the verification request again.', '#/app/admin/verify');
+    U.notify(user.id, 'account', 'Verification request sent', 'Your request was sent to the admin again. You will be notified with the decision.', '#/app');
+    const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
+    return { ok: true, user: meShape(fresh) };
+  }, { auth: 'user' });
 
   r.post('/api/auth/logout', ({ token }) => {
     if (token) {
@@ -233,9 +248,10 @@ module.exports = function register(r) {
     return { ok: true };
   }, { auth: 'user' });
 
-  r.get('/api/me/export', ({ user }) => {
+  // FR25: personal data export as JSON (default) or CSV (?format=csv)
+  r.get('/api/me/export', ({ user, query, res }) => {
     const db = getDb();
-    return {
+    const data = {
       exported_at: U.nowIso(),
       profile: { id: user.id, name: user.name, email: user.email, faculty: user.faculty, year: user.year, bio: user.bio, created_at: user.created_at },
       skills: db.prepare('SELECT * FROM skills WHERE owner_id=?').all(user.id),
@@ -247,5 +263,24 @@ module.exports = function register(r) {
       messages: db.prepare('SELECT m.session_id, m.text, m.created_at FROM messages m WHERE m.sender_id=?').all(user.id),
       notifications: db.prepare('SELECT kind, title, body, created_at FROM notifications WHERE user_id=?').all(user.id)
     };
+    if (query.get('format') !== 'csv') return data;
+    const csv = [
+      'Swapify personal data export,' + data.exported_at,
+      U.csvSection('PROFILE', ['id', 'name', 'email', 'faculty', 'year', 'bio', 'created_at'], [data.profile]),
+      U.csvSection('SKILLS', ['id', 'title', 'category_id', 'description', 'price', 'level', 'format', 'status', 'created_at'], data.skills),
+      U.csvSection('INTERESTS', ['id', 'category_id', 'category', 'skill_name', 'created_at'], data.interests),
+      U.csvSection('SESSIONS', ['id', 'skill_id', 'learner_id', 'teacher_id', 'date', 'start_time', 'end_time', 'price', 'topic', 'status', 'created_at', 'completed_at'], data.sessions),
+      U.csvSection('LEDGER', ['delta', 'type', 'ref', 'note', 'created_at'], data.ledger),
+      U.csvSection('RATINGS_GIVEN', ['session_id', 'ratee_id', 'rater_role', 'stars', 'review', 'created_at'], data.ratings_given),
+      U.csvSection('RATINGS_RECEIVED', ['session_id', 'stars', 'review', 'created_at'], data.ratings_received),
+      U.csvSection('MESSAGES', ['session_id', 'text', 'created_at'], data.messages),
+      U.csvSection('NOTIFICATIONS', ['kind', 'title', 'body', 'created_at'], data.notifications)
+    ].join('\n\n') + '\n';
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="swapify-my-data.csv"',
+      'Cache-Control': 'no-store'
+    });
+    res.end(csv);
   }, { auth: 'user' });
 };

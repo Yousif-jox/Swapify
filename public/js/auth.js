@@ -18,7 +18,7 @@ function authLayout(mainHtml, wide) {
 
 function enterApp(user) {
   if (user.role === 'admin') location.hash = '#/app/admin';
-  else if (user.status === 'pending') location.hash = '#/pending';
+  else if (user.status === 'pending' || user.status === 'expired') location.hash = '#/pending';
   else location.hash = '#/app';
 }
 
@@ -179,9 +179,34 @@ function VerifyView({ root, query }) {
 }
 
 /* ------------------------------------------------------------------ pending */
+function paintExpiredPending(root) {
+  root.innerHTML = '<div class="auth-main" style="min-height:100vh"><div class="auth-card wide">' +
+    '<div class="empty" style="padding:10px 0 22px"><div class="e-ico" style="background:#fdecef;color:#be123c;width:64px;height:64px;border-radius:19px">' + icon('clock', 30) + '</div>' +
+    '<b style="font-size:1.3rem">Your verification request expired</b><p>Thank you, ' + esc(String(App.user.name || '').split(' ')[0]) + '. Your e-mail is verified, but the request waited more than 7 days for admin review and expired. Send it again and an admin will look at it.</p></div>' +
+    '<div class="row wrap" style="justify-content:center"><button class="btn btn-primary" id="requeueBtn" type="button">' + icon('refresh', 16) + 'Send my request again</button><button class="btn btn-ghost" id="expCheck" type="button">Check again</button><button class="btn btn-ghost" id="expLogout" type="button">Log out</button></div>' +
+  '</div></div>';
+  qs('#requeueBtn', root).addEventListener('click', guard(async () => {
+    await api('POST', '/api/auth/requeue', {});
+    toast('Your request was sent to the admin again.', 'ok');
+    await refreshMe().catch(() => {});
+    render();
+  }));
+  qs('#expCheck', root).addEventListener('click', guard(async () => {
+    const me = await refreshMe();
+    if (me.status === 'active') { toast('Your account was approved. Welcome to Swapify!', 'ok'); location.hash = '#/app'; }
+    else if (me.status === 'pending') { toast('Your request is waiting for admin approval.', 'ok'); render(); }
+    else if (me.status === 'expired') toast('Your request expired. Use "Send my request again".');
+    else location.hash = '#/appeal';
+  }));
+  qs('#expLogout', root).addEventListener('click', async () => {
+    try { await api('POST', '/api/auth/logout'); } catch (e) { /* ignore */ }
+    clearSession(); location.hash = '#/login';
+  });
+}
 function PendingView({ root }) {
   const u = App.user;
   if (!u || u.role === 'admin' || u.status === 'active') { enterApp(u || {}); return; }
+  if (u.status === 'expired') { paintExpiredPending(root); return; }
   root.innerHTML = '<div class="auth-main" style="min-height:100vh"><div class="auth-card wide">' +
     '<div class="empty" style="padding:10px 0 22px"><div class="e-ico" style="background:#fef3e2;color:#d97706;width:64px;height:64px;border-radius:19px">' + icon('clock', 30) + '</div>' +
     '<b style="font-size:1.3rem">Your account is waiting for approval</b><p>Thank you, ' + esc(u.name.split(' ')[0]) + '. Your e-mail is verified. An admin needs to approve your profile before you can book sessions or offer skills.</p></div>' +
@@ -191,11 +216,13 @@ function PendingView({ root }) {
       '<div class="tl-item"><div class="tl-ico now">' + icon('clock', 14) + '</div><div class="tl-body"><b>Admin review</b><span>Usually quick during working hours. You will get a notification.</span></div></div>' +
       '<div class="tl-item"><div class="tl-ico">' + icon('sparkles', 14) + '</div><div class="tl-body"><b>Start swapping</b><span>Search skills, book sessions and offer your own</span></div></div>' +
     '</div>' +
+    '<div class="alert alert-info mb-16" style="max-width:440px;margin:0 auto 16px">' + icon('info', 17) + '<div>If no admin decides within 7 days, the request expires and you can send it again.</div></div>' +
     '<div class="row"><button class="btn btn-primary" id="checkAgain" type="button">' + icon('refresh', 16) + 'Check again</button><button class="btn btn-ghost" id="switchAcc" type="button">Log out</button></div>' +
   '</div></div>';
   const check = guard(async () => {
     const me = await refreshMe();
     if (me.status === 'active') { toast('Your account was approved. Welcome to Swapify!', 'ok'); location.hash = '#/app'; }
+    else if (me.status === 'expired') { paintExpiredPending(root); }
     else if (me.status !== 'pending') location.hash = '#/appeal';
     else toast('Still waiting for approval.');
   });
@@ -204,7 +231,7 @@ function PendingView({ root }) {
     try { await api('POST', '/api/auth/logout'); } catch (e) { /* ignore */ }
     clearSession(); location.hash = '#/login';
   });
-  const timer = setInterval(() => { if (!App.user || App.user.status === 'pending') check(); }, 12000);
+  const timer = setInterval(() => { if (App.user && App.user.status === 'pending') check(); }, 12000);
   onLeave(() => clearInterval(timer));
 }
 

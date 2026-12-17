@@ -23,12 +23,22 @@ function view(s, viewer) {
   const start = U.sessionStartMs(s);
   const end = U.sessionEndMs(s);
   const now = Date.now();
+  const DAY = 24 * U.HOUR;
+  const chatReadOnlyAt = end + 30 * DAY;
+  const chatDeleteAt = end + 90 * DAY;
+  let chatState = 'open';
+  if (s.status !== 'requested' && s.status !== 'accepted') chatState = 'readonly';
+  if (now > chatReadOnlyAt && now <= chatDeleteAt) chatState = 'readonly';
+  if (now > chatDeleteAt) chatState = 'closed';
+  const activeThread = s.status === 'requested' || s.status === 'accepted';
   const ratedLearner = !!db.prepare("SELECT 1 AS x FROM ratings WHERE session_id=? AND rater_role='learner'").get(s.id);
   const ratedTeacher = !!db.prepare("SELECT 1 AS x FROM ratings WHERE session_id=? AND rater_role='teacher'").get(s.id);
   const unread = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE session_id=? AND sender_id<>? AND read_at IS NULL').get(s.id, viewer.id).n;
   const myConfirm = role === 'learner' ? !!s.confirmed_learner : (role === 'teacher' ? !!s.confirmed_teacher : false);
   const otherConfirm = role === 'learner' ? !!s.confirmed_teacher : (role === 'teacher' ? !!s.confirmed_learner : false);
   const pendingReschedule = !!(s.reschedule_date && s.reschedule_by);
+  // FR20.4: the Join button opens 10 minutes before the session starts.
+  const joinOpensAt = start - 10 * 60 * 1000;
   return {
     id: s.id, role, status: s.status, date: s.date, start_time: s.start_time, end_time: s.end_time,
     price: s.price, topic: s.topic, meeting_link: s.meeting_link, location: s.location,
@@ -38,7 +48,17 @@ function view(s, viewer) {
     confirmed: { me: myConfirm, other: otherConfirm },
     rated: { learner: ratedLearner, teacher: ratedTeacher },
     my_rating_submitted: role === 'learner' ? ratedLearner : (role === 'teacher' ? ratedTeacher : false),
-    reschedule: pendingReschedule ? { date: s.reschedule_date, start_time: s.reschedule_start, end_time: s.reschedule_end, by: s.reschedule_by, by_me: s.reschedule_by === viewer.id } : null,
+    reschedule: pendingReschedule ? {
+      date: s.reschedule_date, start_time: s.reschedule_start, end_time: s.reschedule_end,
+      by: s.reschedule_by, by_me: s.reschedule_by === viewer.id,
+      created_at: s.reschedule_at || null,
+      expires_at: s.reschedule_at ? U.addHours(s.reschedule_at, 24) : null
+    } : null,
+    chat: {
+      state: chatState, read_only: chatState !== 'open', closed: chatState === 'closed',
+      read_only_at: new Date(chatReadOnlyAt).toISOString(), delete_at: new Date(chatDeleteAt).toISOString()
+    },
+    join_opens_at: new Date(joinOpensAt).toISOString(),
     can: {
       accept: role === 'teacher' && s.status === 'requested',
       decline: role === 'teacher' && s.status === 'requested',
@@ -50,7 +70,8 @@ function view(s, viewer) {
       confirm: s.status === 'accepted' && !myConfirm && now >= start,
       noshow: role === 'learner' && s.status === 'accepted' && now > end && now < end + 24 * U.HOUR,
       rate: s.status === 'completed' && !(role === 'learner' ? ratedLearner : ratedTeacher),
-      message: (s.status === 'requested' || s.status === 'accepted') && !!role
+      message: activeThread && !!role && now <= chatReadOnlyAt,
+      join: !!role && s.status === 'accepted' && !!s.meeting_link && now >= joinOpensAt
     },
     is_past: end < now
   };
@@ -62,7 +83,7 @@ function notifyOther(s, actor) {
 }
 
 function slotMatches(skillId, date, start, end) {
-  const day = new Date(date + 'T00:00:00').getDay();
+  const day = new Date(date + 'T00:00:00Z').getUTCDay();
   const slots = getDb().prepare('SELECT * FROM availability WHERE skill_id=? AND day=?').all(skillId, day);
   return slots.some(sl => start >= sl.start_time && end <= sl.end_time);
 }
@@ -96,8 +117,8 @@ module.exports = function register(r) {
   r.post('/api/sessions', ({ user, body }) => {
     U.sweep();
     const db = getDb();
-    const skill = db.prepare("SELECT s.*, c.active AS cat_active FROM skills s JOIN categories c ON c.id=s.category_id WHERE s.id=?").get(num(body.skill_id, 'Skill', { int: true }));
-    if (!skill || skill.status !== 'active' || !skill.cat_active) throw new ApiError(404, 'This skill is not available');
+    const skill = db.prepare("SELECT s.*, c.active AS cat_active, u.status AS owner_status FROM skills s JOIN categories c ON c.id=s.category_id JOIN users u ON u.id=s.owner_id WHERE s.id=?").get(num(body.skill_id, 'Skill', { int: true }));
+    if (!skill || skill.status !== 'active' || !skill.cat_active || skill.owner_status !== 'active') throw new ApiError(404, 'This skill is not available');
     if (skill.owner_id === user.id) throw new ApiError(400, 'You cannot book your own skill');
     const date = str(body.date, 'Date', { required: true, pattern: DATE_RE, message: 'Date must look like 2026-12-20' });
     const start = str(body.start_time, 'Start time', { required: true, pattern: TIME_RE, message: 'Start time must look like 14:00' });
@@ -184,8 +205,8 @@ module.exports = function register(r) {
     if (U.sessionStartMs({ date, start_time: start }) < Date.now()) throw new ApiError(400, 'Pick a date and time in the future');
     if (!slotMatches(s.skill_id, date, start, end)) throw new ApiError(400, 'The new time is outside the offered slots of this skill');
     if (hasConflict(s.learner_id, date, start, end, s.id) || hasConflict(s.teacher_id, date, start, end, s.id)) throw new ApiError(409, 'Someone already has a session at that time');
-    db.prepare('UPDATE sessions SET reschedule_date=?, reschedule_start=?, reschedule_end=?, reschedule_by=? WHERE id=?').run(date, start, end, user.id, s.id);
-    U.notify(notifyOther(s, user), 'session', 'Reschedule proposed', user.name + ' proposed a new time for session #' + s.id + ': ' + U.fmtDate(date) + ' ' + start + '-' + end + '.', '#/app/sessions');
+    db.prepare('UPDATE sessions SET reschedule_date=?, reschedule_start=?, reschedule_end=?, reschedule_by=?, reschedule_at=? WHERE id=?').run(date, start, end, user.id, U.nowIso(), s.id);
+    U.notify(notifyOther(s, user), 'session', 'Reschedule proposed', user.name + ' proposed a new time for session #' + s.id + ': ' + U.fmtDate(date) + ' ' + start + '-' + end + '. Answer within 24 hours or the original time stays.', '#/app/sessions/' + s.id);
     return { ok: true, session: view(getSession(s.id), user) };
   }, { auth: 'active' });
 
@@ -194,12 +215,16 @@ module.exports = function register(r) {
     const s = getSession(params.id);
     if (s.learner_id !== user.id && s.teacher_id !== user.id) throw new ApiError(403, 'This is not your session');
     if (!s.reschedule_date || s.reschedule_by === user.id) throw new ApiError(400, 'There is no proposal for you to answer');
+    if (s.reschedule_at && Date.now() > new Date(U.addHours(s.reschedule_at, 24)).getTime()) {
+      db.prepare('UPDATE sessions SET reschedule_date=NULL, reschedule_start=NULL, reschedule_end=NULL, reschedule_by=NULL, reschedule_at=NULL WHERE id=?').run(s.id);
+      throw new ApiError(400, 'This reschedule proposal expired after 24 hours. The original time stays.');
+    }
     if (body.accept) {
-      db.prepare('UPDATE sessions SET date=?, start_time=?, end_time=?, reschedule_date=NULL, reschedule_start=NULL, reschedule_end=NULL, reschedule_by=NULL WHERE id=?')
+      db.prepare('UPDATE sessions SET date=?, start_time=?, end_time=?, reschedule_date=NULL, reschedule_start=NULL, reschedule_end=NULL, reschedule_by=NULL, reschedule_at=NULL WHERE id=?')
         .run(s.reschedule_date, s.reschedule_start, s.reschedule_end, s.id);
       U.notify(s.reschedule_by, 'session', 'Reschedule accepted', 'Session #' + s.id + ' moved to ' + U.fmtDate(s.reschedule_date) + ' ' + s.reschedule_start + '.', '#/app/sessions');
     } else {
-      db.prepare('UPDATE sessions SET reschedule_date=NULL, reschedule_start=NULL, reschedule_end=NULL, reschedule_by=NULL WHERE id=?').run(s.id);
+      db.prepare('UPDATE sessions SET reschedule_date=NULL, reschedule_start=NULL, reschedule_end=NULL, reschedule_by=NULL, reschedule_at=NULL WHERE id=?').run(s.id);
       U.notify(s.reschedule_by, 'session', 'Reschedule declined', 'The proposed time for session #' + s.id + ' was declined. The original time stays.', '#/app/sessions');
     }
     return { ok: true, session: view(getSession(s.id), user) };
@@ -274,6 +299,7 @@ module.exports = function register(r) {
   }
 
   r.get('/api/sessions/:id/messages', ({ user, params }) => {
+    U.sweep();
     const db = getDb();
     const s = getSession(params.id);
     mustParticipate(s, user);
@@ -286,8 +312,14 @@ module.exports = function register(r) {
     const db = getDb();
     const s = getSession(params.id);
     mustParticipate(s, user);
-    if (s.status === 'completed') throw new ApiError(400, 'This conversation is read-only because the session is completed.');
-    if (s.status !== 'requested' && s.status !== 'accepted') throw new ApiError(400, 'This conversation is closed.');
+    const end = U.sessionEndMs(s);
+    const now = Date.now();
+    if (now > end + 90 * U.HOUR * 24) throw new ApiError(400, 'This conversation was deleted 90 days after the session.');
+    if (s.status !== 'requested' && s.status !== 'accepted') {
+      if (s.status === 'completed') throw new ApiError(400, 'This conversation is read-only because the session is completed.');
+      throw new ApiError(400, 'This conversation is closed.');
+    }
+    if (now > end + 30 * U.HOUR * 24) throw new ApiError(400, 'This conversation is read-only 30 days after the session.');
     const otherId = notifyOther(s, user);
     const blocked = db.prepare('SELECT 1 AS x FROM blocks WHERE user_id=? AND blocked_id=?').get(otherId, user.id);
     if (blocked) throw new ApiError(403, 'You cannot send messages to this participant.');

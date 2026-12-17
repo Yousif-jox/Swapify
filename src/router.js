@@ -2,7 +2,7 @@
 const { getDb, DB_PATH } = require('./db');
 const supabase = require('./supabase');
 const pgmirror = require('./pgmirror');
-const { ApiError, parseToken, isTokenRevoked } = require('./util');
+const { ApiError, parseToken, isTokenRevoked, signToken } = require('./util');
 
 function readBody(req, limit) {
   return new Promise((resolve, reject) => {
@@ -75,7 +75,7 @@ function createRouter() {
       const tk = token ? parseToken(token) : null;
       if (tk && !isTokenRevoked(token)) {
         const row = getDb().prepare('SELECT * FROM users WHERE id=?').get(tk.uid) || null;
-        if (row && row.status !== 'unverified' && row.status !== 'suspended' && row.status !== 'rejected') user = row;
+        if (row && row.status !== 'unverified' && row.status !== 'suspended' && row.status !== 'rejected' && row.status !== 'deleted') user = row;
       }
 
       if (matched.auth) {
@@ -83,10 +83,21 @@ function createRouter() {
         if (matched.auth === 'active' && user.status !== 'active') {
           if (user.status === 'suspended') throw new ApiError(403, 'Your account is suspended. You can submit an appeal from this page.', 'SUSPENDED');
           if (user.status === 'pending') throw new ApiError(403, 'Your account is waiting for admin approval.', 'PENDING');
+          if (user.status === 'expired') throw new ApiError(403, 'Your verification request expired. Log in again to send it again.', 'EXPIRED');
           if (user.status === 'rejected') throw new ApiError(403, 'Your verification was rejected. You may submit an appeal.', 'REJECTED');
           throw new ApiError(403, 'Your account is not active.', 'INACTIVE');
         }
         if (matched.auth === 'admin' && user.role !== 'admin') throw new ApiError(403, 'Admin access required', 'FORBIDDEN');
+      }
+
+      // NFR2 sliding session: each authenticated request outside /api/auth extends the
+      // 30-minute inactivity window and hands the client a fresh token.
+      if (user && token && !url.pathname.startsWith('/api/auth/')) {
+        const fresh = signToken(user);
+        const db = getDb();
+        db.prepare('DELETE FROM auth_tokens WHERE token=?').run(token);
+        db.prepare('INSERT OR IGNORE INTO auth_tokens(token, user_id, created_at) VALUES (?,?,?)').run(fresh, user.id, new Date().toISOString());
+        res.setHeader('X-Swapify-Token', fresh);
       }
 
       let body = {};

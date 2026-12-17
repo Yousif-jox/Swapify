@@ -44,17 +44,28 @@ async function syncTable(cfg, db, table, pk) {
     return;
   }
   if (rows.length) {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: restHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
-      body: sig
-    });
-    if (!res.ok) {
+    // If the Postgres table is missing a column that the SQLite table gained, PostgREST
+    // rejects the whole batch; drop that column from the payload and retry so the rest
+    // of the rows still mirror until supabase/schema.sql is run again.
+    let sendRows = rows;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: restHeaders(cfg, { 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify(sendRows)
+      });
+      if (res.ok) break;
       text = await res.text().catch(() => '');
       if (looksMissing(res.status, text)) { missingUntil.set(table, Date.now() + MISSING_TTL); return; }
+      const col = (/Could not find the '([A-Za-z0-9_]+)' column/i.exec(text || '') || [])[1];
+      if (res.status === 400 && col) {
+        sendRows = sendRows.map((r) => { const o = Object.assign({}, r); delete o[col]; return o; });
+        continue;
+      }
       console.warn('[pgmirror] insert ' + table + ':', res.status, text.slice(0, 160));
       return;
     }
+    if (!res.ok) { console.warn('[pgmirror] insert ' + table + ': gave up after retries'); return; }
   }
   lastSig.set(table, sig);
 }

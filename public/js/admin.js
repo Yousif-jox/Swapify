@@ -66,7 +66,8 @@ async function AdminVerifyView({ root }) {
       '<div class="stack">' +
         (data.queue.length ? data.queue.map(u =>
           '<div class="card"><div class="row wrap" style="gap:12px;align-items:flex-start">' + avatar(u, 'lg') +
-            '<div style="flex:1;min-width:200px"><div class="row wrap" style="gap:8px"><h3 style="font-size:1.08rem">' + esc(u.name) + '</h3>' + pill('pending') + '</div>' +
+            '<div style="flex:1;min-width:200px"><div class="row wrap" style="gap:8px"><h3 style="font-size:1.08rem">' + esc(u.name) + '</h3>' + pill(u.status) + '</div>' +
+              (u.status === 'expired' ? '<div class="small" style="color:#be123c;margin-top:4px">Request expired after 7 days without a decision. The student can send it again.</div>' : '') +
               '<div class="small muted">' + esc(u.email) + ' · ' + esc(u.faculty || 'Faculty not set') + ' · Year ' + u.year + '</div>' +
               (u.bio ? '<p class="small" style="margin:8px 0 0;color:#334155">“' + esc(u.bio) + '”</p>' : '') +
               '<div class="tiny muted mt-8">E-mail verified ' + esc(timeAgo(u.verified_at)) + ' · registered ' + esc(timeAgo(u.created_at)) + '</div></div>' +

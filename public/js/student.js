@@ -463,6 +463,8 @@ async function SessionDetailView({ root, params }) {
     ];
 
     const actions = [];
+    if (s.can.join) actions.push('<a class="btn btn-success" href="' + esc(s.meeting_link) + '" target="_blank" rel="noopener noreferrer">' + icon('video', 16) + 'Join session</a>');
+    else if (s.status === 'accepted' && s.meeting_link && !s.is_past) actions.push('<button class="btn btn-ghost" type="button" disabled title="The Join button opens 10 minutes before the session starts">' + icon('video', 16) + 'Join opens 10 minutes before the start</button>');
     if (s.can.accept) actions.push('<button class="btn btn-success" data-act="accept" type="button">' + icon('check', 16) + 'Accept request</button>');
     if (s.can.decline) actions.push('<button class="btn btn-danger-soft" data-act="decline" type="button">Decline</button>');
     if (s.can.respond_reschedule) actions.push('<button class="btn btn-success" data-act="rs-ok" type="button">' + icon('check', 16) + 'Accept new time</button><button class="btn btn-ghost" data-act="rs-no" type="button">Keep original time</button>');
@@ -486,7 +488,7 @@ async function SessionDetailView({ root, params }) {
             '</div>' +
             (actions.length ? '<div class="hr"></div><div class="action-bar" id="sdactions">' + actions.join('') + '</div>' : '') +
             (s.can.cancel_too_late ? '<div class="alert alert-warn mt-12">' + icon('info', 17) + '<div>This session starts in less than 12 hours, so it can no longer be cancelled. If the teacher does not show up, you can report a no-show after the end time and get your credits back.</div></div>' : '') +
-            (s.reschedule ? '<div class="alert ' + (s.reschedule.by_me ? 'alert-info' : 'alert-warn') + ' mt-12">' + icon('calendar', 17) + '<div>' + (s.reschedule.by_me ? 'You proposed a new time: ' : esc(other.name) + ' proposed a new time: ') + '<b>' + esc(fmtDate(s.reschedule.date) + ' ' + s.reschedule.start_time + '–' + s.reschedule.end_time) + '</b>. ' + (s.reschedule.by_me ? 'Waiting for the answer.' : 'Accept it or keep the original time.') + '</div></div>' : '') +
+            (s.reschedule ? '<div class="alert ' + (s.reschedule.by_me ? 'alert-info' : 'alert-warn') + ' mt-12">' + icon('calendar', 17) + '<div>' + (s.reschedule.by_me ? 'You proposed a new time: ' : esc(other.name) + ' proposed a new time: ') + '<b>' + esc(fmtDate(s.reschedule.date) + ' ' + s.reschedule.start_time + '–' + s.reschedule.end_time) + '</b>. ' + (s.reschedule.by_me ? 'Waiting for the answer.' : 'Accept it or keep the original time.') + (s.reschedule.expires_at ? ' The proposal expires ' + esc(fmtDateTime(s.reschedule.expires_at)) + '; after that the original time stays.' : '') + '</div></div>' : '') +
             (s.status === 'declined' && s.decline_reason ? '<div class="alert alert-danger mt-12">' + icon('alert', 17) + '<div><b>Declined:</b> ' + esc(s.decline_reason) + '</div></div>' : '') +
             (s.status === 'no_show' ? '<div class="alert alert-warn mt-12">' + icon('alert', 17) + '<div>Reported as a no-show. The learner\'s ' + s.price + ' credit' + (s.price > 1 ? 's were' : ' was') + ' refunded.</div></div>' : '') +
             (s.status === 'completed' ? '<div class="alert alert-ok mt-12">' + icon('check', 17) + '<div>Session completed' + (s.role === 'teacher' ? '. ' + s.price + ' credit' + (s.price > 1 ? 's were' : ' was') + ' added to your wallet.' : '. The credits were transferred to ' + esc(other.name.split(' ')[0]) + '.') + '</div></div>' : '') +
@@ -498,7 +500,11 @@ async function SessionDetailView({ root, params }) {
               '<div class="chat-log" id="chatLog"><div class="muted small" style="margin:auto">Loading messages…</div></div>' +
               (s.can.message
                 ? '<form class="chat-form" id="chatForm"><input class="input" name="text" maxlength="1000" placeholder="Write a message to ' + esc(other.name.split(' ')[0]) + '…" autocomplete="off"><button class="btn btn-primary" type="submit">' + icon('send', 16) + 'Send</button></form>'
-                : '<div class="chat-closed">' + (s.status === 'completed' ? 'This conversation is read-only because the session is completed.' : 'This conversation is closed.') + '</div>') +
+                : '<div class="chat-closed">' + (s.chat && s.chat.closed
+                  ? 'This conversation was deleted 90 days after the session.'
+                  : (s.chat && s.chat.read_only && (s.status === 'requested' || s.status === 'accepted')
+                    ? 'This conversation is read-only 30 days after the session.'
+                    : (s.status === 'completed' ? 'This conversation is read-only because the session is completed.' : 'This conversation is closed.'))) + '</div>') +
             '</div>' +
           '</div>' +
 
@@ -552,7 +558,15 @@ async function SessionDetailView({ root, params }) {
       } catch (e) { if (e.status === 403 || e.status === 404) { if (pollTimer) clearInterval(pollTimer); } }
     }
     loadMessages(true);
-    pollTimer = setInterval(() => { if (alive && !document.hidden) loadMessages(false); }, 5000);
+    async function checkJoin() {
+      const c = current;
+      if (!c || c.status !== 'accepted' || !c.meeting_link || c.can.join) return;
+      try {
+        const r = await api('GET', '/api/sessions/' + id);
+        if (alive && r.session.can.join) paint(r.session);
+      } catch (e) { /* ignore */ }
+    }
+    pollTimer = setInterval(() => { if (alive && !document.hidden) { loadMessages(false); checkJoin(); } }, 5000);
 
     const chatForm = qs('#chatForm', root);
     if (chatForm) {
@@ -891,13 +905,13 @@ async function FavouritesView({ root }) {
     (favs.length ? '<div class="grid g2">' + favs.map(t =>
       '<div class="card">' +
         '<div class="row" style="align-items:flex-start;gap:12px">' + avatar(t, 'lg') +
-          '<div style="flex:1;min-width:0"><div class="row wrap" style="gap:8px"><h3 style="font-size:1.08rem">' + esc(t.name) + '</h3>' + repText(t.reputation) + '</div>' +
+          '<div style="flex:1;min-width:0"><div class="row wrap" style="gap:8px"><h3 style="font-size:1.08rem">' + esc(t.name) + '</h3>' + repText(t.reputation) + (t.has_free_slot ? '' : '<span class="tag amber">No free slot this week</span>') + '</div>' +
             '<div class="small muted">' + esc(t.faculty || '') + (t.year ? ' · Year ' + t.year : '') + '</div>' +
             '<p class="small muted" style="margin:6px 0 0">' + esc(t.bio || '') + '</p></div>' +
         '</div>' +
         '<div class="hr"></div>' +
         '<div class="stack" style="gap:8px">' + (t.skills.length ? t.skills.map(sk =>
-          '<div class="slot-item"><span class="tag violet">' + esc(sk.category) + '</span><b>' + esc(sk.title) + '</b><span class="price-badge">' + sk.price + '</span><span class="small muted right">' + (sk.next_slot ? 'Next: ' + esc(nextSlotText(sk.next_slot)) : 'No upcoming slot') + '</span></div>').join('') : '<span class="small muted">No active skills right now.</span>') + '</div>' +
+          '<div class="slot-item"><span class="tag violet">' + esc(sk.category) + '</span><b>' + esc(sk.title) + '</b><span class="price-badge">' + sk.price + '</span><span class="small muted right">' + (sk.next_slot ? 'Next: ' + esc(nextSlotText(sk.next_slot)) : 'No free slot this week') + '</span></div>').join('') : '<span class="small muted">No active skills right now.</span>') + '</div>' +
         '<div class="row wrap mt-16">' +
           '<a class="btn btn-primary btn-sm" href="#/app/users/' + t.id + '">' + icon('user', 14) + 'View profile & book</a>' +
           '<button class="btn btn-danger-soft btn-sm" data-unfav="' + t.id + '" type="button">' + icon('trash', 14) + 'Remove</button>' +
@@ -1037,6 +1051,7 @@ async function ProfileView({ root }) {
             '<a class="btn btn-ghost btn-block" style="justify-content:flex-start" href="#/app/settings">' + icon('settings', 16) + ' Password, e-mail, blocking</a>' +
             '<a class="btn btn-ghost btn-block" style="justify-content:flex-start" href="#/app/wallet">' + icon('wallet', 16) + ' Wallet and ledger</a>' +
             '<button class="btn btn-ghost btn-block" style="justify-content:flex-start" id="exportMine" type="button">' + icon('download', 16) + ' Download my data (JSON)</button>' +
+            '<button class="btn btn-ghost btn-block" style="justify-content:flex-start" id="exportMineCsv" type="button">' + icon('download', 16) + ' Download my data (CSV)</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1061,6 +1076,7 @@ async function ProfileView({ root }) {
     });
   });
   qs('#exportMine', root).addEventListener('click', guard(async () => { await downloadExport(); }));
+  qs('#exportMineCsv', root).addEventListener('click', guard(async () => { await downloadExportCsv(); }));
 }
 
 async function downloadExport() {
@@ -1069,6 +1085,30 @@ async function downloadExport() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'swapify-my-data.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Your data export was downloaded.', 'ok');
+}
+
+async function downloadExportCsv() {
+  let res;
+  try { res = await fetch('/api/me/export?format=csv', { headers: { Authorization: 'Bearer ' + App.token } }); }
+  catch (e) { throw new ApiErr('Cannot reach the server. Is it running?', 0, 'NETWORK'); }
+  if (!res.ok) {
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* ignore */ }
+    if (res.status === 401 && data.code === 'UNAUTHENTICATED') {
+      App.token = ''; App.user = null; localStorage.removeItem('swapify_token');
+      location.hash = '#/login';
+    }
+    throw new ApiErr(data.error || 'Request failed', res.status, data.code || null);
+  }
+  const freshToken = res.headers.get('X-Swapify-Token');
+  if (freshToken && App.token) { App.token = freshToken; localStorage.setItem('swapify_token', freshToken); }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'swapify-my-data.csv';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast('Your data export was downloaded.', 'ok');
@@ -1108,8 +1148,8 @@ async function SettingsView({ root }) {
       '</div>' +
 
       '<div class="stack">' +
-        '<div class="card"><div class="card-head"><div><h3 class="card-title">' + icon('download', 16) + ' Your data</h3><p class="card-sub">Profile, skills, sessions, ledger, ratings, messages and notifications as one JSON file.</p></div></div>' +
-          '<button class="btn btn-ghost" id="dlExport" type="button">' + icon('download', 16) + 'Download my data</button></div>' +
+        '<div class="card"><div class="card-head"><div><h3 class="card-title">' + icon('download', 16) + ' Your data</h3><p class="card-sub">Profile, skills, sessions, ledger, ratings, messages and notifications as one JSON or CSV file.</p></div></div>' +
+          '<div class="row wrap"><button class="btn btn-ghost" id="dlExport" type="button">' + icon('download', 16) + 'Download my data (JSON)</button><button class="btn btn-ghost" id="dlExportCsv" type="button">' + icon('download', 16) + 'Download my data (CSV)</button></div></div>' +
         '<div class="card" style="border-color:' + (u.deletion_requested_at ? '#f9c9d3' : 'var(--line)') + '">' +
           '<div class="card-head"><div><h3 class="card-title">' + icon('alert', 16) + ' Delete account</h3><p class="card-sub">Deletion happens after a 14-day grace period. Log in and cancel any time before that to keep your account.</p></div></div>' +
           (u.deletion_requested_at
@@ -1170,6 +1210,7 @@ async function SettingsView({ root }) {
     render();
   }));
   qs('#dlExport', root).addEventListener('click', guard(async () => downloadExport()));
+  qs('#dlExportCsv', root).addEventListener('click', guard(async () => downloadExportCsv()));
 
   const askBtn = qs('#askDeletion', root);
   if (askBtn) askBtn.addEventListener('click', guard(async () => {

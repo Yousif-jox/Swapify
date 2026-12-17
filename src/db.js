@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS sessions(
   reschedule_start TEXT,
   reschedule_end TEXT,
   reschedule_by INTEGER,
+  reschedule_at TEXT,
   confirmed_learner INTEGER NOT NULL DEFAULT 0,
   confirmed_teacher INTEGER NOT NULL DEFAULT 0,
   completed_at TEXT,
@@ -235,6 +236,9 @@ async function initDb(opts = {}) {
   _db.exec('PRAGMA journal_mode = WAL;');
   _db.exec('PRAGMA foreign_keys = OFF;');
   _db.exec(SCHEMA);
+  // Older databases were created before the reschedule_at column existed.
+  const sessionCols = _db.prepare('PRAGMA table_info(sessions)').all().map(c => c.name);
+  if (!sessionCols.includes('reschedule_at')) _db.exec('ALTER TABLE sessions ADD COLUMN reschedule_at TEXT');
   const row = _db.prepare('SELECT COUNT(*) AS n FROM users').get();
   if (row.n === 0) {
     require('./seed').seed(_db);

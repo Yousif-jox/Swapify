@@ -208,6 +208,9 @@ async function api(method, path, body) {
     }
     throw new ApiErr(data.error || 'Request failed', res.status, data.code || null);
   }
+  // The server slides the 30-minute session window on every request and returns the new token here.
+  const freshToken = res.headers.get('X-Swapify-Token');
+  if (freshToken && App.token) { App.token = freshToken; localStorage.setItem('swapify_token', freshToken); }
   return data;
 }
 function setSession(token, user) {
@@ -509,7 +512,7 @@ async function render() {
         await v.handler({ root, params, query, path });
         return;
       }
-      location.hash = u.status === 'pending' ? '#/pending' : '#/appeal';
+      location.hash = (u.status === 'pending' || u.status === 'expired') ? '#/pending' : '#/appeal';
       return;
     }
     if (path.startsWith('/app/admin') && u.role !== 'admin') {

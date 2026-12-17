@@ -23,7 +23,7 @@
   var STATUS_AR = {
     requested: 'مطلوبة', accepted: 'مقبولة', completed: 'مكتملة', declined: 'مرفوضة', cancelled: 'ملغاة',
     expired: 'منتهية', no_show: 'لم يحضر', active: 'نشط', pending: 'قيد الموافقة', suspended: 'موقوف',
-    rejected: 'مرفوض', unverified: 'غير موثّق', open: 'مفتوح', resolved: 'اتحل', accepted_appeal: 'مقبول', admin: 'أدمن', student: 'طالب'
+    rejected: 'مرفوض', unverified: 'غير موثّق', deleted: 'محذوف', open: 'مفتوح', resolved: 'اتحل', accepted_appeal: 'مقبول', admin: 'أدمن', student: 'طالب'
   };
 
   var AR = {
@@ -1013,7 +1013,28 @@
     'with': 'مع',
     'Every verified account · ledger type': 'أي حساب متأكد · نوع القيد',
     'Layla accepted the request · ledger type': 'ليلى قبلت الطلب · نوع القيد',
-    'Layla received the credits · ledger type': 'ليلى استلمت الكريديت · نوع القيد'
+    'Layla received the credits · ledger type': 'ليلى استلمت الكريديت · نوع القيد',
+    'deleted': 'محذوف',
+    'Your verification request expired': 'طلب التوثيق بتاعك انتهى',
+    'Send my request again': 'ابعت طلبي تاني',
+    'Your request was sent to the admin again.': 'طلبك اتبعت للأدمن تاني.',
+    'Your request is waiting for admin approval.': 'طلبك مستني موافقة الأدمن.',
+    'Your request expired. Use "Send my request again".': 'طلبك انتهى. استخدم "ابعت طلبي تاني".',
+    'If no admin decides within 7 days, the request expires and you can send it again.': 'لو الأدمن مردش خلال 7 أيام، الطلب بينتهي وتقدر تبعته تاني.',
+    'Request expired after 7 days without a decision. The student can send it again.': 'الطلب انتهى بعد 7 أيام من غير قرار. الطالب يقدر يبعته تاني.',
+    'Join session': 'انضم للجلسة',
+    'Join opens 10 minutes before the start': 'الانضمام يفتح 10 دقايق قبل الميعاد',
+    'The Join button opens 10 minutes before the session starts': 'زرار الانضمام بيفتح 10 دقايق قبل بداية الجلسة',
+    'This conversation was deleted 90 days after the session.': 'المحادثة دي اتمسحت بعد 90 يوم من الجلسة.',
+    'This conversation is read-only 30 days after the session.': 'المحادثة دي للقراءة بس بعد 30 يوم من الجلسة.',
+    'No free slot this week': 'مفيش وقت فاضي الأسبوع ده',
+    'Download my data (CSV)': 'تحميل بياناتي (CSV)',
+    'Profile, skills, sessions, ledger, ratings, messages and notifications as one JSON or CSV file.': 'الملف الشخصي والمهارات والجلسات والسجل والتقييمات والرسائل والإشعارات في ملف JSON أو CSV واحد.',
+    'Your data export was downloaded.': 'ملف بياناتك اتنزل.',
+    'Reschedule request expired': 'اقتراح التأجيل انتهى',
+    'Verification request expired': 'طلب التوثيق انتهى',
+    'Verification request sent again': 'طلب التوثيق اتبعت تاني',
+    'Verification request sent': 'طلب التوثيق اتبعت'
   });
   RULES.push(
     [/^(.+) requested "(.+)" on (\d{4}-\d{2}-\d{2}) at ([0-9:]+)\. You have 24 hours to answer\.$/, '$1 طلب "$2" يوم $3 الساعة $4. عندك 24 ساعة ترد.'],
@@ -1070,7 +1091,10 @@
       if (!AR[m[1]]) return m[0];
       return AR[m[1]] + ' · ' + (AR[m[2]] || m[2]);
     }],
-    [/^You are interested in (.+)$/, function (m) { return 'أنت مهتم بـ ' + (AR[m[1]] || m[1]); }]
+    [/^You are interested in (.+)$/, function (m) { return 'أنت مهتم بـ ' + (AR[m[1]] || m[1]); }],
+    [/^Thank you, (.+)\. Your e-mail is verified, but the request waited more than 7 days for admin review and expired\. Send it again and an admin will look at it\.$/, 'شكراً يا $1. إيميلك متأكد، بس الطلب استنى أكتر من 7 أيام لمراجعة الأدمن وانتهى. ابعته تاني والأدمن هيراجعه.'],
+    [/^\. Waiting for the answer\. The proposal expires (.+); after that the original time stays\.$/, '. مستني الرد. الاقتراح بينتهي $1؛ وبعدها الميعاد الأصلي زي ما هو.'],
+    [/^\. Accept it or keep the original time\. The proposal expires (.+); after that the original time stays\.$/, '. اقبله أو خلي الميعاد الأصلي. الاقتراح بينتهي $1؛ وبعدها الميعاد الأصلي زي ما هو.']
   );
 
   function tr(str) {
