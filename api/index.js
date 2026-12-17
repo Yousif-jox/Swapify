@@ -1,21 +1,33 @@
 'use strict';
-const { initDb } = require('../src/db');
-const { createRouter } = require('../src/router');
 
 let router = null;
+let loadError = null;
+
 function getRouter() {
-  if (!router) {
+  if (router) return router;
+  if (loadError) throw loadError;
+  try {
+    const { initDb } = require('../src/db');
+    const { createRouter } = require('../src/router');
     initDb();
     router = createRouter();
     for (const name of ['account', 'skills', 'discovery', 'sessions', 'credits', 'engagement', 'admin', 'notifications']) {
       require('../src/routes/' + name)(router);
     }
+    return router;
+  } catch (e) {
+    loadError = e;
+    throw e;
   }
-  return router;
 }
 
-// Vercel runs this function for every /api/* request (see vercel.json).
+// Vercel runs this function for /api/* requests (see vercel.json).
 module.exports = (req, res) => {
-  const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
-  return getRouter().handle(req, res, url);
+  try {
+    const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+    return getRouter().handle(req, res, url);
+  } catch (e) {
+    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'startup failed', node: process.version, detail: String((e && e.stack) || e) }));
+  }
 };
