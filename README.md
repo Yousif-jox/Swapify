@@ -28,6 +28,19 @@ This repository contains the full working web app: a landing page, the student p
 | `mohammed-ali` | Mohammed Mohammed Ali | Student portal pages (`public/js/student.js`) |
 | `mohamed-gaber` | Mohamed Gaber Hanafy | Admin panel pages (`public/js/admin.js`) |
 
+## Live deployment
+
+- Site: <https://swapify-puce.vercel.app>
+- Student portal: <https://swapify-puce.vercel.app/app>
+- Admin panel: <https://swapify-puce.vercel.app/app#/admin> (sign in with `admin@aiu.edu.eg` / `Admin@1234`)
+
+Hosted on Vercel. `public/` is served from the CDN and every `/api/*` request goes to the
+single Node function in `api/index.js`. Vercel has no writable disk apart from `/tmp`, so the
+SQLite file lives there and is re-seeded on a cold start — data you create survives while the
+function instance stays warm, then resets. Run locally for a persistent database.
+
+Demo logins: any seeded student such as `omar@aiu.edu.eg` / `Student@123`, or the admin above.
+
 ## How to run
 
 Requirements: **Node.js 22.5 or newer** (the backend uses the built-in `node:sqlite` module). There are no external packages, so no `npm install` is needed.

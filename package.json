@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "description": "Swapify - student skill exchange platform (CSE251 bonus implementation)",
-  "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "reset": "node src/reset.js"
