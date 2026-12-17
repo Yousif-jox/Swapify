@@ -14,6 +14,10 @@ function isEnabled() {
   return !!(URL_BASE && KEY);
 }
 
+function config() {
+  return isEnabled() ? { url: URL_BASE, key: KEY } : null;
+}
+
 function headers(extra) {
   return Object.assign({ Authorization: 'Bearer ' + KEY, apikey: KEY }, extra || {});
 }
@@ -105,4 +109,4 @@ function save(db, dbPath) {
 
 function hasPending() { return pending; }
 
-module.exports = { isEnabled, restore, save, hasPending, BUCKET };
+module.exports = { isEnabled, config, restore, save, hasPending, BUCKET };

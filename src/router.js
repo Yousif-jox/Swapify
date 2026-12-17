@@ -1,6 +1,7 @@
 'use strict';
 const { getDb, DB_PATH } = require('./db');
 const supabase = require('./supabase');
+const pgmirror = require('./pgmirror');
 const { ApiError, parseToken, isTokenRevoked } = require('./util');
 
 function readBody(req, limit) {
@@ -95,7 +96,7 @@ function createRouter() {
         req, res, url, params, query: url.searchParams, body, user, token
       });
       if (req.method !== 'GET' && req.method !== 'HEAD' && supabase.isEnabled()) {
-        await supabase.save(getDb(), DB_PATH);
+        await Promise.all([supabase.save(getDb(), DB_PATH), pgmirror.sync(getDb())]);
       }
       if (out !== undefined && !res.writableEnded) sendJson(res, 200, out);
     } catch (err) {

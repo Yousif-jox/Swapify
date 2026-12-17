@@ -136,6 +136,7 @@ Swapify-App/
 ├── src/
 │   ├── db.js               schema + connection (node:sqlite), restores the Supabase snapshot on start
 │   ├── supabase.js         keeps a copy of the SQLite file in Supabase Storage (optional)
+│   ├── pgmirror.js         copies the tables into Supabase Postgres so they show in Table Editor
 │   ├── seed.js             demo data
 │   ├── reset.js            deletes and re-creates the database
 │   ├── router.js           tiny JSON router with auth checks
@@ -149,6 +150,8 @@ Swapify-App/
 │       ├── engagement.js   S6/S8 ratings, badges
 │       ├── admin.js        S7/S10 admin actions, analytics, export, audit
 │       └── notifications.js S9 notifications & mute settings
+├── supabase/
+│   └── schema.sql          Postgres tables for Supabase Table Editor (run once in SQL Editor)
 └── data/
     └── swapify.db          created on first start (SQLite, WAL mode)
 ```
@@ -229,6 +232,13 @@ What happens after that:
 
 - On start (cold start on Vercel) the app downloads `swapify.db` from the bucket before it opens the database.
 - After every successful change request (register, booking, admin action, …) it writes a fresh snapshot of the SQLite file to the bucket before answering the request. Normal page loads do not upload anything.
+
+Tables in Supabase (Table Editor): the snapshot is a single file, so the Table Editor stays empty
+until the tables are created once. Open **SQL Editor** in Supabase, paste the contents of
+`supabase/schema.sql` and click **Run**. That creates the same 24 tables as Postgres tables with
+row level security on. From then on, after every change the app also copies all its tables into
+Postgres through the REST API (`src/pgmirror.js`), so the rows are visible and queryable in Table
+Editor. The SQLite snapshot is still the copy the app loads on start.
 
 Limits to know about: SQLite inside a serverless function is still one file per instance, so two warm
 Vercel instances can overwrite each other's changes, and the newest upload wins. The app remains
