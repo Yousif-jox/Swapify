@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swapify — Student Skill Exchange at AIU</title>
+<meta name="description" content="Swapify is a credit-based skill exchange for Alamein International University students. Teach a skill, earn credits, learn something new. No money involved.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236366f1'/%3E%3Cpath d='M18 26h24l-6-6M46 38H22l6 6' fill='none' stroke='white' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-inner">
+    <a class="logo" href="/" aria-label="Swapify home">
+      <span class="logo-mark">
+        <svg width="20" height="20" viewBox="0 0 64 64" fill="none"><path d="M14 24h32l-8-8M50 40H18l8 8" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      Swapify
+    </a>
+    <nav class="nav-links" id="navLinks">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#credits">Credits</a>
+      <a href="#trust">Trust &amp; safety</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-ghost" href="/app#/login">Log in</a>
+      <a class="btn btn-primary" href="/app#/register">Get started</a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="pill"><span class="dot"></span> Alamein International University · Students only</span>
+        <h1>Teach what you know.<br><span class="grad">Learn what you don't.</span><br>No money involved.</h1>
+        <p class="lead">Swapify is a student skill exchange that runs on credits. Spend an hour teaching guitar and you earn a credit to spend on a calculus session, a Figma walkthrough or an IELTS essay review.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="/app#/register">Join with your AIU e-mail
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="#how">See how it works</a>
+        </div>
+        <div class="hero-note">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          Every new account starts with 5 free credits. No card, no fees, ever.
+        </div>
+        <div class="hero-points">
+          <div class="hero-point"><strong>1 credit</strong><span>for 1 hour of learning</span></div>
+          <div class="hero-point"><strong>8 categories</strong><span>from coding to music</span></div>
+          <div class="hero-point"><strong>0 EGP</strong><span>money never changes hands</span></div>
+        </div>
+      </div>
+
+      <div class="mock-stack" aria-hidden="true">
+        <div class="mock-card mock-main">
+          <div class="mock-top">
+            <div class="mock-avatar" style="background:#0ea5e9">LM</div>
+            <div class="who"><b>Layla Mahmoud</b><span>Faculty of Engineering · Year 2</span></div>
+            <span class="price-tag">2 credits / hour</span>
+          </div>
+          <h3 class="mock-title">Calculus I</h3>
+          <p class="mock-desc">Limits, derivatives and integration with past exam questions from the faculty.</p>
+          <div class="mock-tags"><span class="tag">Mathematics</span><span class="tag">Beginner</span><span class="tag">On campus</span><span class="tag">★ 4.5</span></div>
+          <div class="mock-slots">
+            <div class="slot-row sel"><span>Tuesday, 10:00 – 12:00</span><b>Selected</b></div>
+            <div class="slot-row"><span>Thursday, 10:00 – 12:00</span><b>Book</b></div>
+          </div>
+          <div class="mock-btns">
+            <span class="btn btn-primary">Request session</span>
+            <span class="btn btn-ghost">Message</span>
+          </div>
+        </div>
+        <div class="mock-float mock-wallet">
+          <div class="coin">C</div>
+          <div><b>3 credits left</b><span>2 reserved · 2 earned</span></div>
+        </div>
+        <div class="mock-float mock-session">
+          <div class="check-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </div>
+          <div><b>Both confirmed</b><span>Credits released to the teacher</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STRIP -->
+  <section class="strip">
+    <div class="wrap strip-grid">
+      <div class="strip-item"><b>24 hours</b><span>for a teacher to answer a request</span></div>
+      <div class="strip-item"><b>12 hours</b><span>before the session to cancel for free</span></div>
+      <div class="strip-item"><b>2 approvals</b><span>confirm the session and credits move</span></div>
+      <div class="strip-item"><b>1 appeal</b><span>every moderation decision can be appealed</span></div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">How it works</div>
+        <h2>Four steps from “I need help” to “I've got this”</h2>
+        <p>Swapify works like a small, trusted market between AIU students. You give an hour, you get an hour.</p>
+      </div>
+      <div class="steps">
+        <div class="step reveal">
+          <div class="step-num">1</div>
+          <h3>Sign up with your AIU e-mail</h3>
+          <p>Verify your @aiu.edu.eg address with a 6-digit code. An admin checks your profile, then your account goes live with 5 welcome credits.</p>
+        </div>
+        <div class="step reveal">
+          <div class="step-num">2</div>
+          <h3>Offer a skill or search for one</h3>
+          <p>List what you can teach with the times you are free, or browse 8 categories. The matching page suggests skills from your interests.</p>
+        </div>
+        <div class="step reveal">
+          <div class="step-num">3</div>
+          <h3>Book a slot with credits</h3>
+          <p>Pick one of the teacher's time slots and send a request. When the teacher accepts, the credits are reserved, not spent.</p>
+        </div>
+        <div class="step reveal">
+          <div class="step-num">4</div>
+          <h3>Meet, confirm and rate</h3>
+          <p>After the session both sides confirm it happened. The credits move to the teacher and you can both leave a star rating.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Everything inside</div>
+        <h2>Built like a real platform, not a class demo</h2>
+        <p>Every feature in the Swapify design is implemented and connected to the same database: search, sessions, credits, chat, ratings, moderation and reporting.</p>
+      </div>
+      <div class="features">
+        <div class="feature reveal">
+          <div class="f-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+          <h3>Search that respects your calendar</h3>
+          <p>Filter by category, weekday, price and minimum rating. Sort by relevance, price or rating and see the next free slot on every card.</p>
+          <span class="f-service">Search service · S3</span>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg></div>
+          <h3>Matched to what you want to learn</h3>
+          <p>Add learning interests and the matching page ranks teachers against them. Dismiss a suggestion you do not like and it will not come back.</p>
+          <span class="f-service">Matching service · S11</span>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M9 15l2 2 4-4"/></svg></div>
+          <h3>Sessions with clear rules</h3>
+          <p>Requests expire after 24 hours. Accepted sessions can be rescheduled or cancelled up to 12 hours before. After the session, both sides confirm.</p>
+          <span class="f-service">Session service · S4</span>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1 1.1-1.8 2.5-1.8s2.5.8 2.5 1.8-1 1.6-2.5 2-2.5 1-2.5 2 1.1 1.8 2.5 1.8 2.5-.8 2.5-1.8"/></svg></div>
+          <h3>A wallet you can audit</h3>
+          <p>Every credit movement is a ledger row with a type and a reference: welcome, reserve, transfer, refund or admin adjustment. Balances can never go negative.</p>
+          <span class="f-service">Credit service · S5</span>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg></div>
+          <h3>Chat tied to each session</h3>
+          <p>Talk to the other person before the session about the topic and meeting link. The chat closes once the session is completed.</p>
+          <span class="f-service">Communication · S8</span>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.4l6-.8Z"/></svg></div>
+          <h3>Reputation that starts fair</h3>
+          <p>Ratings are shown with a Bayesian score: a teacher with one 5-star review does not outrank someone with ten. Badges unlock at 1, 5, 10 and 25 sessions taught.</p>
+          <span class="f-service">Rating service · S6</span>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>Moderation with a paper trail</h3>
+          <p>Report a user or a session. Admins review reports, suspend accounts when needed, answer appeals once, and every action lands in the audit log.</p>
+          <span class="f-service">Verification &amp; moderation · S7</span>
+        </div>
+        <div class="feature reveal">
+          <div class="f-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15v-4M12 15V8M16 15v-6"/></svg></div>
+          <h3>Admin analytics and CSV export</h3>
+          <p>Admins see users, sessions, completion rate, credits in circulation, top categories and teachers. A private CSV export link expires after 15 minutes.</p>
+          <span class="f-service">Configuration &amp; reporting · S10</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CREDITS -->
+  <section class="section" id="credits" style="padding-top:0">
+    <div class="wrap credits-grid">
+      <div class="reveal">
+        <div class="kicker">Credits, not cash</div>
+        <h2 style="font-size:clamp(1.7rem,3vw,2.3rem);letter-spacing:-0.03em;line-height:1.15;margin:0 0 14px">One hour taught = one hour learned</h2>
+        <p style="color:var(--muted);margin:0 0 8px">Credits are the only currency on Swapify. Here is exactly what happens to them in one real booking:</p>
+        <div class="rules">
+          <div class="rule"><b>Reserved on acceptance</b><span>The learner's credits are held, not sent, until the session is confirmed.</span></div>
+          <div class="rule"><b>Released on confirmation</b><span>Both sides confirm. The teacher receives the price, the learner gets a rating prompt.</span></div>
+          <div class="rule"><b>Refunded if cancelled</b><span>Cancel at least 12 hours early and the reserved credits go straight back.</span></div>
+          <div class="rule"><b>Price set by the teacher</b><span>Within the range the admin sets in the credit policy, currently 1 to 3 credits per hour.</span></div>
+        </div>
+      </div>
+      <div class="reveal">
+        <div class="flow">
+          <div class="flow-row">
+            <div class="flow-ico" style="background:rgba(99,102,241,.18);color:#c7d2fe">IN</div>
+            <div><b>Welcome credits</b><small>Every verified account · ledger type <code>welcome</code></small></div>
+            <div class="flow-amt plus">+5</div>
+          </div>
+          <div class="flow-note">Balance: 5 credits</div>
+          <div class="flow-row">
+            <div class="flow-ico" style="background:rgba(251,191,36,.16);color:#fde68a">RS</div>
+            <div><b>Reserved for “Calculus I” with Layla</b><small>Layla accepted the request · ledger type <code>reserve</code></small></div>
+            <div class="flow-amt minus">−2</div>
+          </div>
+          <div class="flow-note">Balance: 3 credits · 2 reserved</div>
+          <div class="flow-row">
+            <div class="flow-ico" style="background:rgba(52,211,153,.16);color:#a7f3d0">OK</div>
+            <div><b>Session confirmed by both sides</b><small>Layla received the credits · ledger type <code>transfer</code></small></div>
+            <div class="flow-amt">+2</div>
+          </div>
+          <div class="flow-note">Layla's balance: 7 credits · You have 3 left for your next session</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEARN / TEACH -->
+  <section class="section" style="padding-top:0">
+    <div class="wrap split">
+      <div class="panel reveal">
+        <span class="panel-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+          For learners
+        </span>
+        <h3>Stuck on a subject? Someone on campus just finished it.</h3>
+        <p>Swapify connects you with students who already passed the course you are taking, or who have the skill you want next.</p>
+        <ul class="ticks">
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> See each teacher's rating, badges and completed sessions before you book</li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Book only the slots the teacher actually offers, so nobody wastes a trip</li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Get your credits back if you cancel on time or the teacher does not show</li>
+        </ul>
+        <a class="btn btn-primary" href="/app#/register">Start learning</a>
+      </div>
+      <div class="panel alt reveal">
+        <span class="panel-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+          For teachers
+        </span>
+        <h3>Know something well? An hour of your time is worth a credit.</h3>
+        <p>You do not need to be a genius. If you passed the course last year and can explain it clearly, someone needs exactly that.</p>
+        <ul class="ticks">
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> List a skill in two minutes with your own price, level and weekly slots</li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Choose who you accept: requests expire on their own if you are busy</li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Earn credits, unlock badges and spend them on any skill you want next</li>
+        </ul>
+        <a class="btn btn-ghost" href="/app#/register">Offer a skill</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRUST -->
+  <section class="section" id="trust" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Trust &amp; safety</div>
+        <h2>A community this small only works if it is safe</h2>
+        <p>Swapify keeps every interaction traceable: who joined, who agreed, who paid, who showed up.</p>
+      </div>
+      <div class="trust-grid">
+        <div class="trust-card reveal">
+          <div class="trust-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></div>
+          <div class="big">AIU e-mail only</div>
+          <p>Registration needs an @aiu.edu.eg address and is confirmed with a 6-digit code that expires in 10 minutes.</p>
+        </div>
+        <div class="trust-card reveal">
+          <div class="trust-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6Z"/></svg></div>
+          <div class="big">Admin-approved accounts</div>
+          <p>After e-mail verification an admin reviews the profile before the account can book or teach.</p>
+        </div>
+        <div class="trust-card reveal">
+          <div class="trust-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H8l-4 4Z"/></svg></div>
+          <div class="big">Report anything</div>
+          <p>Report a user or a session from their profile. Admins can warn, resolve, or suspend, and you get a notification with the decision.</p>
+        </div>
+        <div class="trust-card reveal">
+          <div class="trust-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8h14M5 16h14"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <div class="big">One-time appeal</div>
+          <p>Suspended or rejected? Submit one appeal with your side of the story. An admin accepts or rejects it and the audit log records it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section" id="faq" style="padding-top:0">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">FAQ</div>
+        <h2>Questions people actually ask</h2>
+      </div>
+      <div class="faq">
+        <div class="qa reveal">
+          <button type="button">Is Swapify really free?<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="ans"><div><p>Yes. There is no payment anywhere in the system. You start with 5 free credits, and you earn more by teaching. The platform has no way to charge money, by design.</p></div></div>
+        </div>
+        <div class="qa reveal">
+          <button type="button">What happens after I register?<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="ans"><div><p>You get a 6-digit code on your university e-mail. After you enter it, your account waits for an admin to approve it. You can log in right away to see your pending status, and you are notified as soon as you are approved.</p></div></div>
+        </div>
+        <div class="qa reveal">
+          <button type="button">How do credits work exactly?<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="ans"><div><p>When a teacher accepts your request, the price is reserved from your balance. After the session, both sides confirm it happened and the credits are transferred to the teacher. If you cancel at least 12 hours before the start, you get them back.</p></div></div>
+        </div>
+        <div class="qa reveal">
+          <button type="button">What if the other person does not show up?<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="ans"><div><p>If you are the learner and the teacher does not attend, you can report a no-show within 24 hours after the session end time. Your credits are refunded immediately and the admins are notified. If nobody confirms an accepted session, it completes automatically 72 hours after it ends, so the teacher is not left waiting.</p></div></div>
+        </div>
+        <div class="qa reveal">
+          <button type="button">Can I see who is reliable before booking?<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="ans"><div><p>Every profile shows the teacher's reputation score, badges, number of completed sessions and the reviews they received. New teachers start at a neutral score of 3.5, so one good review does not make someone look better than they are.</p></div></div>
+        </div>
+        <div class="qa reveal">
+          <button type="button">Who runs Swapify?<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="ans"><div><p>Swapify is a CSE251 Software Engineering project at Alamein International University. Platform admins are faculty-side accounts that approve new users, handle reports and appeals, manage categories, set the credit policy and export reports.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="cta-band">
+    <div class="wrap">
+      <div class="cta-box reveal">
+        <h2>Your first session is on us.</h2>
+        <p>Sign up with your AIU e-mail, get 5 credits and book an hour with a student who has been where you are.</p>
+        <div class="cta-actions">
+          <a class="btn btn-white btn-lg" href="/app#/register">Create your account</a>
+          <a class="btn btn-outline btn-lg" href="/app#/login">I already have an account</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="logo" href="/">
+          <span class="logo-mark"><svg width="20" height="20" viewBox="0 0 64 64" fill="none"><path d="M14 24h32l-8-8M50 40H18l8 8" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          Swapify
+        </a>
+        <p>A credit-based skill exchange for Alamein International University students. Teach an hour, learn an hour.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Platform</h4>
+        <a href="#how">How it works</a>
+        <a href="#features">Features</a>
+        <a href="#credits">Credits</a>
+        <a href="#trust">Trust &amp; safety</a>
+      </div>
+      <div class="foot-col">
+        <h4>Account</h4>
+        <a href="/app#/login">Log in</a>
+        <a href="/app#/register">Create account</a>
+        <a href="/app#/forgot">Forgot password</a>
+        <a href="#faq">FAQ</a>
+      </div>
+      <div class="foot-col">
+        <h4>Project</h4>
+        <span>CSE251 Software Engineering</span>
+        <span>Alamein International University</span>
+        <span>Team Swapify · 2026</span>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 Swapify. Student project, not a commercial service.</span>
+      <span>Built with Node.js and SQLite. No tracking, no ads.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var nav = document.getElementById('nav');
+  var onScroll = function () { nav.classList.toggle('scrolled', window.scrollY > 8); };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  var links = document.getElementById('navLinks');
+  document.getElementById('navToggle').addEventListener('click', function () { links.classList.toggle('open'); });
+  links.addEventListener('click', function (e) { if (e.target.tagName === 'A') links.classList.remove('open'); });
+
+  document.querySelectorAll('.qa button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var qa = btn.parentElement;
+      var wasOpen = qa.classList.contains('open');
+      document.querySelectorAll('.qa.open').forEach(function (x) { x.classList.remove('open'); });
+      if (!wasOpen) qa.classList.add('open');
+    });
+  });
+
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+  } else {
+    document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+  }
+})();
+</script>
+</body>
+</html>

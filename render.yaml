@@ -1,0 +1,23 @@
+# Render Blueprint for Swapify.
+#
+# The disk keeps data/swapify.db between deploys and restarts. On Render a disk
+# needs a paid instance type (plan: starter).
+# To try it on the free instance type instead: delete the disk: block, remove the
+# SWAPIFY_DB variable and set plan: free. Without a disk the database is created
+# again from the seed data every time the service restarts.
+services:
+  - type: web
+    name: swapify
+    runtime: node
+    plan: starter
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: SWAPIFY_DB
+        value: /var/data/swapify.db
+    disk:
+      name: swapify-data
+      mountPath: /var/data
+      sizeGB: 1
