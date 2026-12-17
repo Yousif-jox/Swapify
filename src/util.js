@@ -39,6 +39,37 @@ function verifyPassword(pw, stored) {
   return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(got, 'hex'));
 }
 function newToken() { return crypto.randomBytes(24).toString('hex'); }
+
+// Signed login token: "<user id>.<expires ms>.<hmac>". It carries no database row, so every
+// serverless instance can verify it. The HMAC includes the tail of the password hash, so
+// changing or resetting the password invalidates old tokens everywhere.
+const TOKEN_SECRET = process.env.SWAPIFY_SECRET || 'swapify-demo-token-secret';
+const TOKEN_TTL = 7 * 24 * HOUR;
+function tokenSig(payload, user) {
+  const pwFrag = String((user && user.pass_hash) || '').slice(-12);
+  return crypto.createHmac('sha256', TOKEN_SECRET).update(payload + '.' + pwFrag).digest('hex').slice(0, 24);
+}
+function signToken(user, ttlMs) {
+  const payload = user.id + '.' + (Date.now() + (ttlMs || TOKEN_TTL));
+  return payload + '.' + tokenSig(payload, user);
+}
+function parseToken(token) {
+  const m = /^(\d+)\.(\d+)\.([0-9a-f]{24})$/.exec(String(token || ''));
+  if (!m) return null;
+  const exp = Number(m[2]);
+  if (exp < Date.now()) return null;
+  return { uid: Number(m[1]), exp, payload: m[1] + '.' + m[2], sig: m[3] };
+}
+function checkTokenSig(token, user) {
+  const p = parseToken(token);
+  if (!p || !user) return false;
+  const want = Buffer.from(tokenSig(p.payload, user), 'hex');
+  const got = Buffer.from(p.sig, 'hex');
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+function isTokenRevoked(token) {
+  return !!getDb().prepare('SELECT 1 AS x FROM revoked_tokens WHERE token=?').get(token);
+}
 function code6() { return String(crypto.randomInt(100000, 1000000)); }
 
 function str(v, name, opts = {}) {
@@ -169,11 +200,14 @@ function sweep() {
       }
     }
   }
+
+  db.prepare('DELETE FROM revoked_tokens WHERE expires_at < ?').run(nowIsoStr);
 }
 
 module.exports = {
   ApiError, HOUR, nowIso, addMs, addHours, todayStr, localDate, sessionStartMs, sessionEndMs, fmtDate,
   hashPassword, verifyPassword, newToken, code6, str, num,
+  signToken, parseToken, checkTokenSig, isTokenRevoked,
   addLedger, balanceOf, currentPolicy, notify, notifyAdmins, audit, adminIds,
   avgRating, evaluateBadges, badgesOf, completeSession, sweep, BADGE_LEVELS
 };

@@ -218,6 +218,11 @@ CREATE TABLE IF NOT EXISTS reminders(
   session_id INTEGER PRIMARY KEY,
   sent_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS revoked_tokens(
+  token TEXT PRIMARY KEY,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 `;
 
 function initDb() {

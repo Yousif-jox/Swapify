@@ -48,10 +48,8 @@ function meShape(user) {
   };
 }
 
-function issueToken(userId) {
-  const token = U.newToken();
-  getDb().prepare('INSERT INTO auth_tokens(token, user_id, created_at) VALUES (?,?,?)').run(token, userId, U.nowIso());
-  return token;
+function issueToken(user) {
+  return U.signToken(user);
 }
 
 function checkPasswordStrength(pw) {
@@ -119,7 +117,7 @@ module.exports = function register(r) {
     U.notify(user.id, 'account', 'E-mail verified', 'Your e-mail is verified. Your account is now waiting for admin approval.', '#/app');
     U.notifyAdmins('admin', 'New account awaiting approval', user.name + ' (' + user.email + ') verified the e-mail and is waiting for approval.', '#/app/admin/verify');
     const fresh = db.prepare('SELECT * FROM users WHERE id=?').get(user.id);
-    const token = issueToken(user.id);
+    const token = issueToken(fresh);
     return { ok: true, token, user: meShape(fresh) };
   });
 
@@ -132,12 +130,19 @@ module.exports = function register(r) {
     if (user.status === 'unverified') throw new ApiError(403, 'Verify your e-mail first. We can send you a new code.', 'UNVERIFIED');
     if (user.status === 'rejected') throw new ApiError(403, 'Your verification was rejected. You can submit an appeal.', 'REJECTED');
     if (user.status === 'suspended') throw new ApiError(403, 'Your account is suspended. You can submit an appeal.', 'SUSPENDED');
-    const token = issueToken(user.id);
+    const token = issueToken(user);
     return { ok: true, token, user: meShape(user) };
   });
 
   r.post('/api/auth/logout', ({ token }) => {
-    if (token) getDb().prepare('DELETE FROM auth_tokens WHERE token=?').run(token);
+    if (token) {
+      const tk = U.parseToken(token);
+      if (tk) {
+        getDb().prepare('INSERT OR REPLACE INTO revoked_tokens(token, expires_at, created_at) VALUES (?,?,?)')
+          .run(token, new Date(tk.exp).toISOString(), U.nowIso());
+      }
+      getDb().prepare('DELETE FROM auth_tokens WHERE token=?').run(token);
+    }
     return { ok: true };
   }, { auth: 'user' });
 
@@ -182,7 +187,8 @@ module.exports = function register(r) {
     const next = checkPasswordStrength(body.next);
     getDb().prepare('UPDATE users SET pass_hash=? WHERE id=?').run(U.hashPassword(next), user.id);
     U.notify(user.id, 'account', 'Password changed', 'Your password was changed from account settings.', '#/app/settings');
-    return { ok: true };
+    const fresh = getDb().prepare('SELECT * FROM users WHERE id=?').get(user.id);
+    return { ok: true, token: issueToken(fresh) };
   }, { auth: 'user' });
 
   r.post('/api/me/email', ({ user, body }) => {

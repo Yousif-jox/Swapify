@@ -150,13 +150,13 @@ Swapify-App/
 
 ## Database tables
 
-`users`, `verification_codes`, `auth_tokens`, `categories`, `policy_versions`, `skills`, `availability`, `interests`, `favourites`, `match_dismissals`, `sessions`, `ledger`, `ratings`, `messages`, `notifications`, `notification_mutes`, `reports`, `appeals`, `audit_log`, `badges`, `blocks`, `exports`, `reminders`.
+`users`, `verification_codes`, `auth_tokens`, `revoked_tokens`, `categories`, `policy_versions`, `skills`, `availability`, `interests`, `favourites`, `match_dismissals`, `sessions`, `ledger`, `ratings`, `messages`, `notifications`, `notification_mutes`, `reports`, `appeals`, `audit_log`, `badges`, `blocks`, `exports`, `reminders`.
 
 ## Notes about the demo
 
 - E-mail is not sent for real. Verification and password-reset codes are shown on the page in a "Demo e-mail preview" box, which is the only stand-in for an SMTP server.
 - The admin CSV export link is a private random link stored in the database. It works for 15 minutes without logging in, and it is listed in the audit log.
-- Passwords are stored as salted scrypt hashes (`node:crypto`), and login tokens are random 24-byte values stored in the database.
+- Passwords are stored as salted scrypt hashes (`node:crypto`). Login tokens are signed with HMAC-SHA256 (secret from `SWAPIFY_SECRET`, or a demo default) and expire after 7 days; changing or resetting the password invalidates them, and logged-out tokens are listed in `revoked_tokens` until they expire.
 
 ## Deployment
 
@@ -199,6 +199,7 @@ What happens on Vercel:
 
 - `public/` is served as static files, `/app` is rewritten to `app.html`, and every `/api/*` request runs `api/index.js` as a serverless function.
 - Vercel has no persistent disk. Functions can only write inside `/tmp`, so when the `VERCEL` variable is set the app puts the database at `/tmp/swapify.db` instead of `data/`. The database starts again from the seed data on every cold start or new instance, so changes (new accounts, bookings) do not survive there.
+- Login tokens are signed (HMAC-SHA256) instead of stored in the database, so a login works on every instance. Every change to data (a new account, a booking, an admin action) still lives on one instance only, so on Vercel it can be missing on the next request. Logging out revokes the token on the instance that handled the request.
 - If the data must stay between restarts, use Render with a disk or Railway with a volume. Vercel is only good for a quick demo link.
 
 ## Demo video checklist

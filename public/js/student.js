@@ -1130,7 +1130,8 @@ async function SettingsView({ root }) {
     if (v.next !== v.next2) return fail('The new passwords do not match.');
     await withBusy(qs('button[type=submit]', pwForm), async () => {
       try {
-        await api('POST', '/api/me/password', { current: v.current, next: v.next });
+        const r = await api('POST', '/api/me/password', { current: v.current, next: v.next });
+        if (r.token) setSession(r.token, App.user);
         pwForm.reset();
         toast('Password updated.', 'ok');
       } catch (err) { fail(err.message); }
